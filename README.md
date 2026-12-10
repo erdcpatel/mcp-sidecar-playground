@@ -6,16 +6,13 @@ The playground is modeled around a **Daily Batch Finance Risk Calculations** dom
 
 ## Architecture Overview
 
-```
-React Chat & MCP Lab UI  <──(SSE + HTTP)──>  FastAPI (Host / Agent Loop + Domain REST API)
-                                                  │                    │
-                                        (MCP stdio / HTTP)    (OpenAI-compatible /v1)
-                                                  ▼                    ▼
-                                            FastMCP Server       Ollama (qwen3:8b)
-                                                  │
-                                          (REST + native logic)
-                                                  ▼
-                                        SQLite (data/risk_batches.db)
+```mermaid
+flowchart LR
+    UI["React Chat & MCP Lab UI"] <-->|"HTTP + SSE (Chat & Live Trace)"| HOST["FastAPI (MCP Host + Domain REST API)"]
+    HOST <-->|"OpenAI-compatible /v1"| LLM["Ollama (qwen3:8b)"]
+    HOST <-->|"MCP (stdio / streamable-http)"| MCP["FastMCP Server (Tools, Resources, Prompts)"]
+    MCP -->|"HTTP REST calls"| HOST
+    HOST <-->|"SQLAlchemy async"| DB[("SQLite (data/risk_batches.db)")]
 ```
 
 ## Project Layout

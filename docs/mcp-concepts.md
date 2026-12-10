@@ -4,6 +4,17 @@ The **Model Context Protocol (MCP)** standardizes how an AI Host application con
 
 ## 1. The Three Roles in MCP
 
+```mermaid
+flowchart LR
+    Host["MCP Host (FastAPI + React UI)"] -->|"1:1"| Client["MCP ClientSession"]
+    Client <-->|"stdio or streamable-http"| Server["FastMCP Server (risk-batch-mcp)"]
+    subgraph Server
+        T["Tools (Model-controlled)"]
+        R["Resources (App-controlled)"]
+        P["Prompts (User-controlled)"]
+    end
+```
+
 1. **Host**: The application the user interacts with (our FastAPI chat orchestrator + React UI). It manages the LLM and one or more MCP Clients.
 2. **Client**: Protocol connector inside the Host (`mcp.ClientSession`) that maintains a 1:1 connection to an MCP Server.
 3. **Server**: Our `FastMCP` process exposing capabilities over a transport.
