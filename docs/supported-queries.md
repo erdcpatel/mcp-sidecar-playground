@@ -1,0 +1,35 @@
+# Supported Queries & Capabilities Reference
+
+This reference lists the types of questions the **MCP Sidecar Playground** supports, the exact MCP tools/resources triggered behind the scenes, and sample prompts you can copy-paste into the chat window.
+
+---
+
+## Quick Capability Matrix
+
+| Query Category | Example Question | MCP Tool / Resource Used |
+| :--- | :--- | :--- |
+| **Daily Cross-Batch Summary** | *"Summarize today's risk batches and highlight any stuck or failed runs."* | `get_daily_summary`, `diagnose_stuck_or_failed_batches` |
+| **Historical Date Summary** | *"What was the batch summary on 2026-12-04?"* | `get_daily_summary(business_date="2026-12-04")` |
+| **Batch Workflow Diagram** | *"Show me the workflow diagram for `RUN-20261210-STRESS_TEST_CCAR-R1` and where it is stuck."* | `get_batch_workflow_diagram` (renders live Mermaid SVG) |
+| **Day-over-Day (DoD) Comparison** | *"Compare `EOD_GREEKS_RISK` Day-over-Day and find which sub-step slowed down."* | `compare_batch_dod` |
+| **Full Batch Re-Run (`R1` → `R2` → `R3`)** | *"What happened to `STRESS_TEST_CCAR` on 2026-12-04? Compare all its run versions."* | `list_batch_runs`, `get_batch_detail` |
+| **Sub-Step Bottleneck Drill-Down** | *"Show all 6 sub-steps and durations for `RUN-20261210-EOD_GREEKS_RISK-R1`."* | `get_batch_detail` |
+| **Trade-Level Failure Drill-Down** | *"In `RUN-20261210-EOD_VAR_CALC-R1`, which trades are still failing?"* | `list_batch_trades(status="FAILED")` |
+| **Trade Version History (`v1` → `v2` → `v3`)** | *"Check the full version history of trade `TRD-IR0010` in `RUN-20261208-EOD_VAR_CALC-R1`."* | `get_trade_history` |
+| **Error Code & Runbook Lookup** | *"What does `GRID_WORKER_LOCK_TIMEOUT` mean and how do we fix it?"* | `risk://failure-codes` (MCP Resource) |
+| **Live Trade Re-Run (Mutation)** | *"Re-run the remaining failed trades in `RUN-20261210-EOD_VAR_CALC-R1`."* | `rerun_failed_trades` |
+
+---
+
+## Query Tips for Best Results with `qwen3:8b`
+
+1. **Use `"today"` or omit the date for the latest data**: The database is seeded through `2026-12-10` (30 business days of history). Saying *"today"* automatically queries `2026-12-10`.
+2. **Use exact `batch_name` or `batch_run_id` when known**:
+   - Constant daily `batch_name` values: `EOD_VAR_CALC`, `EOD_GREEKS_RISK`, `INTRADAY_CREDIT_EXP`, `STRESS_TEST_CCAR`
+   - Example `batch_run_id`: `RUN-20261210-STRESS_TEST_CCAR-R1`
+3. **Ask for a "workflow diagram" or "pipeline"** when you want a visual Mermaid flowchart of the 6 sub-steps (`MARKET_DATA_LOAD` → `POSITION_SNAPSHOT` → `CURVE_CALIBRATION` → `PRICING_VALUATION` → `VAR_AGGREGATION` → `REPORT_PUBLISH`).
+4. **Toggle `failure-codes` / `glossary` chips** in the top bar to see how attaching MCP Resources changes the model's domain explanations.
+5. **Reset the database anytime** after testing mutating re-runs:
+   ```bash
+   /Users/dhavalpatel/workspace/venv/py313/bin/python -m backend.scripts.seed_db
+   ```
