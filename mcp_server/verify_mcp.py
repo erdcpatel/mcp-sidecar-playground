@@ -1,10 +1,10 @@
 """Standalone educational script to inspect and test the FastMCP server over stdio or HTTP.
 
 Prerequisite: Start the FastAPI server first:
-  /Users/dhavalpatel/workspace/venv/py313/bin/uvicorn backend.app.main:app --port 8000
+  uvicorn backend.app.main:app --port 8000
 
 Then run:
-  /Users/dhavalpatel/workspace/venv/py313/bin/python -m mcp_server.verify_mcp
+  python -m mcp_server.verify_mcp
 """
 
 import asyncio

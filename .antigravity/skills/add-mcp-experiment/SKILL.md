@@ -17,4 +17,4 @@ Follow these steps when adding a new learning experiment to `mcp-sidecar-playgro
 3. **Document the Learning Point**:
    - Add a short section to `docs/mcp-concepts.md` explaining what the experiment demonstrates and what to look for in the MCP Trace Inspector.
 4. **Verify**:
-   - Run `/Users/dhavalpatel/workspace/venv/py313/bin/pytest -v` before finishing.
+   - Run `pytest -v` before finishing.

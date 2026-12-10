@@ -8,7 +8,7 @@ Use this script to demo the **MCP Sidecar Playground** live with a 100% local LL
 
 ```bash
 # 1. Reset to deterministic seed data
-/Users/dhavalpatel/workspace/venv/py313/bin/python -m backend.scripts.seed_db
+python -m backend.scripts.seed_db
 
 # 2. Ensure Ollama is running with qwen3:8b
 ollama serve &
@@ -18,7 +18,7 @@ ollama list   # confirm qwen3:8b is present
 cd frontend && npm run build && cd ..
 
 # 4. Start FastAPI (serves both API + React UI at http://localhost:8000)
-/Users/dhavalpatel/workspace/venv/py313/bin/uvicorn backend.app.main:app --port 8000
+uvicorn backend.app.main:app --port 8000
 ```
 
 Open **http://localhost:8000/**.

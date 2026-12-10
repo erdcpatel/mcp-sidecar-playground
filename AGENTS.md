@@ -4,7 +4,7 @@ Instructions for AI coding agents working in `mcp-sidecar-playground`.
 
 ## Environment & Tooling
 
-- **Python**: Always use `/Users/dhavalpatel/workspace/venv/py313/bin/python` and `/Users/dhavalpatel/workspace/venv/py313/bin/pip`.
+- **Python**: Use Python 3.11+ inside your activated virtual environment (`python`, `pip`, `pytest`).
 - **Local LLM**: Ollama (`qwen3:8b`) via OpenAI-compatible API at `http://localhost:11434/v1`. Never add external/cloud LLM dependencies.
 - **Database**: SQLite at `data/risk_batches.db` (created/reset via `backend/scripts/seed_db.py`).
 
@@ -22,5 +22,5 @@ Instructions for AI coding agents working in `mcp-sidecar-playground`.
 Run all tests after any backend or MCP change:
 
 ```bash
-/Users/dhavalpatel/workspace/venv/py313/bin/pytest -v
+pytest -v
 ```

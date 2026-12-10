@@ -31,5 +31,5 @@ This reference lists the types of questions the **MCP Sidecar Playground** suppo
 4. **Toggle `failure-codes` / `glossary` chips** in the top bar to see how attaching MCP Resources changes the model's domain explanations.
 5. **Reset the database anytime** after testing mutating re-runs:
    ```bash
-   /Users/dhavalpatel/workspace/venv/py313/bin/python -m backend.scripts.seed_db
+   python -m backend.scripts.seed_db
    ```

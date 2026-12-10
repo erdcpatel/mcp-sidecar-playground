@@ -26,20 +26,20 @@ flowchart LR
 
 ## Quickstart (Phase 1: Domain API & Seed Data)
 
-Using `/Users/dhavalpatel/workspace/venv/py313/bin/python`:
+Using your Python 3.11+ virtual environment (`pip install -e ".[dev]"`):
 
 ```bash
-# 1. Seed the SQLite database (14 business days of daily risk batches)
-/Users/dhavalpatel/workspace/venv/py313/bin/python -m backend.scripts.seed_db
+# 1. Seed the SQLite database (30 business days of daily risk batches)
+python -m backend.scripts.seed_db
 
 # 2. Run the FastAPI server
-/Users/dhavalpatel/workspace/venv/py313/bin/uvicorn backend.app.main:app --reload --port 8000
+uvicorn backend.app.main:app --reload --port 8000
 
 # 3. Explore interactive OpenAPI docs
 open http://localhost:8000/docs
 
 # 4. Run tests
-/Users/dhavalpatel/workspace/venv/py313/bin/pytest
+pytest
 ```
 
 ## Phase 2: FastMCP Server
@@ -48,10 +48,10 @@ With FastAPI running on `:8000`, you can inspect and test the FastMCP server dir
 
 ```bash
 # Verify stdio transport end-to-end (lists tools, resources, prompts, calls tools)
-/Users/dhavalpatel/workspace/venv/py313/bin/python -m mcp_server.verify_mcp
+python -m mcp_server.verify_mcp
 
 # Or run FastMCP over Streamable HTTP on :8001/mcp
-/Users/dhavalpatel/workspace/venv/py313/bin/python -m mcp_server.server --transport streamable-http
+python -m mcp_server.server --transport streamable-http
 ```
 
 ## Phase 3 & 4: Local LLM (`qwen3:8b`) + React Chat & MCP Inspector UI
@@ -64,15 +64,15 @@ With FastAPI running on `:8000`, you can inspect and test the FastMCP server dir
 
 2. **Build the React UI** (so FastAPI serves it directly at `http://localhost:8000`) **or** run Vite in dev mode:
    ```bash
-   cd frontend && npm run build
+   cd frontend && npm run build && cd ..
    # Then start FastAPI:
-   /Users/dhavalpatel/workspace/venv/py313/bin/uvicorn backend.app.main:app --reload --port 8000
+   uvicorn backend.app.main:app --reload --port 8000
    ```
    Open **http://localhost:8000** for the built-in AI Chat + Live MCP Protocol Inspector (or `cd frontend && npm run dev` for hot-reload on `:5173`).
 
 3. *(Optional)* To test **`streamable-http`** transport in the UI, start the FastMCP HTTP server in another terminal:
    ```bash
-   /Users/dhavalpatel/workspace/venv/py313/bin/python -m mcp_server.server --transport streamable-http
+   python -m mcp_server.server --transport streamable-http
    ```
 
 ## Roadmap
