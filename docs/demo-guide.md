@@ -34,7 +34,8 @@ Open **http://localhost:8000/**.
 
 ### Scene 2: Visual Workflow Diagram (Where Is It Stuck?)
 - **Prompt**: *"Show me the workflow diagram for RUN-20261210-STRESS_TEST_CCAR-R1 and where it is stuck."*
-- **What to point out**: `skill_loaded` (`workflow-visualization`) + `knowledge_hit` (`GRID_WORKER_LOCK_TIMEOUT` post-mortem). FastMCP's `get_batch_workflow_diagram` generates a Mermaid flowchart rendered live as a color-coded SVG in the chat bubble (`1..4` green `COMPLETED`, `5. VAR_AGGREGATION` purple `STUCK`, `6. REPORT_PUBLISH` dashed `SKIPPED`).
+- **What to point out**: `skill_loaded` (`workflow-visualization`) + `knowledge_hit` (`GRID_WORKER_LOCK_TIMEOUT` post-mortem). FastMCP's `get_batch_workflow_diagram` generates a Mermaid flowchart rendered live as a color-coded SVG in the chat bubble:
+  - **Green** = `COMPLETED` · **Red** = `FAILED` · **Purple** = `STUCK` (with error code) · **Dashed Gray** = `SKIPPED`
 - **Cross-check**: Open the **Risk Data** tab and click `STRESS_TEST_CCAR` to expand the 6-step pipeline.
 
 ### Scene 3: Day-over-Day (DoD) Regression

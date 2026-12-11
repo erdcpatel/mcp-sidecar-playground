@@ -34,3 +34,29 @@ This reference lists the types of questions the **MCP Sidecar Playground** suppo
    ```bash
    python -m backend.scripts.seed_db
    ```
+
+---
+
+## Copy-Paste Prompt Pack
+
+Use the copy button on any block below to test directly in the UI:
+
+```text
+Diagnose today's stuck STRESS_TEST_CCAR and failed EOD_VAR_CALC, check upstream grid locks and market data feeds, and remediate what is safe.
+```
+
+```text
+Show me the workflow diagram for RUN-20261210-STRESS_TEST_CCAR-R1 and where it is stuck.
+```
+
+```text
+Compare EOD_GREEKS_RISK Day-over-Day and find which sub-step slowed down.
+```
+
+```text
+Check the full version history of trade TRD-IR0010 in RUN-20261208-EOD_VAR_CALC-R1.
+```
+
+```text
+Release the orphaned lock risk-grid-04 and re-run only the auto-recoverable failed trades in RUN-20261210-EOD_VAR_CALC-R1.
+```

@@ -1,0 +1,197 @@
+---
+import Default from "@astrojs/starlight/components/Footer.astro";
+---
+
+<Default {...Astro.props} />
+
+<div id="sl-lightbox" role="dialog" aria-modal="true" aria-label="Expanded view">
+  <button id="sl-lightbox-close" type="button">Close (Esc)</button>
+  <div id="sl-lightbox-inner"></div>
+</div>
+
+<script>
+  import mermaid from "mermaid";
+
+  function getMermaidConfig(isDark) {
+    return {
+      startOnLoad: false,
+      theme: "base",
+      securityLevel: "loose",
+      flowchart: { curve: "basis", htmlLabels: true },
+      sequence: { actorMargin: 45, messageFontSize: 13, actorFontSize: 13 },
+      themeVariables: isDark
+        ? {
+            background: "#0f172a",
+            primaryColor: "#1e1b4b",
+            primaryTextColor: "#e2e8f0",
+            primaryBorderColor: "#6366f1",
+            secondaryColor: "#0f172a",
+            secondaryBorderColor: "#22d3ee",
+            tertiaryColor: "#1e293b",
+            lineColor: "#818cf8",
+            textColor: "#e2e8f0",
+            mainBkg: "#1e293b",
+            nodeBorder: "#6366f1",
+            clusterBkg: "#0f172a",
+            clusterBorder: "#334155",
+            actorBkg: "#1e1b4b",
+            actorBorder: "#6366f1",
+            actorTextColor: "#f8fafc",
+            signalColor: "#94a3b8",
+            signalTextColor: "#e2e8f0",
+            noteBkgColor: "#1e293b",
+            noteTextColor: "#cbd5e1",
+            noteBorderColor: "#475569",
+          }
+        : {
+            background: "#ffffff",
+            primaryColor: "#eef2ff",
+            primaryTextColor: "#1e293b",
+            primaryBorderColor: "#4f46e5",
+            secondaryColor: "#f8fafc",
+            secondaryBorderColor: "#0891b2",
+            tertiaryColor: "#f1f5f9",
+            lineColor: "#4f46e5",
+            textColor: "#1e293b",
+            mainBkg: "#eef2ff",
+            nodeBorder: "#4f46e5",
+            clusterBkg: "#f8fafc",
+            clusterBorder: "#cbd5e1",
+            actorBkg: "#eef2ff",
+            actorBorder: "#4f46e5",
+            actorTextColor: "#1e293b",
+            signalColor: "#475569",
+            signalTextColor: "#1e293b",
+            noteBkgColor: "#f1f5f9",
+            noteTextColor: "#334155",
+            noteBorderColor: "#cbd5e1",
+          },
+    };
+  }
+
+  function setupLightbox() {
+    const modal = document.getElementById("sl-lightbox");
+    const inner = document.getElementById("sl-lightbox-inner");
+    const closeBtn = document.getElementById("sl-lightbox-close");
+    if (!modal || !inner || !closeBtn) return null;
+
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+
+    const close = () => {
+      modal.classList.remove("open");
+      inner.innerHTML = "";
+    };
+
+    closeBtn.addEventListener("click", close);
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) close();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modal.classList.contains("open")) close();
+    });
+
+    const openWith = (el) => {
+      inner.innerHTML = "";
+      inner.appendChild(el.cloneNode(true));
+      modal.classList.add("open");
+    };
+
+    const wrapFigure = (targetEl, labelText) => {
+      if (targetEl.closest(".sl-expandable-wrap")) return;
+      const wrap = document.createElement("div");
+      wrap.className = "sl-expandable-wrap";
+
+      const bar = document.createElement("div");
+      bar.className = "sl-figure-bar";
+
+      const label = document.createElement("span");
+      label.className = "sl-figure-label";
+      label.textContent = labelText;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sl-expand-btn";
+      btn.textContent = "⤢ Expand";
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openWith(targetEl);
+      });
+
+      bar.appendChild(label);
+      bar.appendChild(btn);
+
+      targetEl.parentNode?.insertBefore(wrap, targetEl);
+      wrap.appendChild(bar);
+      wrap.appendChild(targetEl);
+
+      targetEl.addEventListener("click", () => openWith(targetEl));
+    };
+
+    return { wrapFigure };
+  }
+
+  async function renderMermaidContainers(containers) {
+    if (!containers.length) return;
+    const isDark = document.documentElement.dataset.theme !== "light";
+    mermaid.initialize(getMermaidConfig(isDark));
+
+    for (let i = 0; i < containers.length; i++) {
+      const container = containers[i];
+      const src = container.dataset.mermaidSrc || "";
+      if (!src) continue;
+      try {
+        const { svg } = await mermaid.render(`sl-mmd-${i}-${Date.now()}`, src);
+        container.innerHTML = svg;
+      } catch (err) {
+        console.error("Mermaid render failed:", err);
+      }
+    }
+  }
+
+  async function initDocsEnhancements() {
+    const lb = setupLightbox();
+    const blocks = document.querySelectorAll('pre[data-language="mermaid"]');
+    const containers = [];
+
+    blocks.forEach((pre) => {
+      const lineEls = pre.querySelectorAll(".ec-line");
+      const code = (
+        lineEls.length
+          ? Array.from(lineEls)
+              .map((el) => el.textContent ?? "")
+              .join("\n")
+          : pre.textContent || ""
+      ).trim();
+
+      const wrapper = pre.closest(".expressive-code") || pre;
+      const container = document.createElement("div");
+      container.className = "mermaid-rendered";
+      container.dataset.mermaidSrc = code;
+
+      wrapper.replaceWith(container);
+      lb?.wrapFigure(container, "Diagram");
+      containers.push(container);
+    });
+
+    await renderMermaidContainers(containers);
+
+    document.querySelectorAll(".sl-markdown-content img").forEach((img) => {
+      const alt = img.getAttribute("alt") || "Screenshot";
+      lb?.wrapFigure(img, alt);
+    });
+
+    // Live-sync Mermaid diagrams whenever user toggles Dark / Light mode
+    const observer = new MutationObserver(() => {
+      const all = Array.from(document.querySelectorAll(".mermaid-rendered"));
+      renderMermaidContainers(all);
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+  }
+
+  initDocsEnhancements();
+</script>

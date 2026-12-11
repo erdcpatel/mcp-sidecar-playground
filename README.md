@@ -32,7 +32,7 @@ flowchart LR
 - `backend/` — FastAPI Domain REST API, SQLAlchemy async models, deterministic seed data, and SSE chat gateway.
 - `mcp_server/` — Three FastMCP sidecars (`risk-batch-mcp`, `infra-ops-mcp`, `market-data-mcp`) exposing **14 Tools**, **3 Resources**, and **2 Prompts** over `stdio` or `streamable-http`.
 - `frontend/` — React + Vite + TypeScript chat window, Mermaid workflow renderer, HITL approval card, and Live MCP Inspector.
-- `docs/` — Deep-dive guides on [repo map](docs/repo-map.md), [agent architecture](docs/agent-architecture.md), [multi-server self-healing use case](docs/usecase-multi-server-self-healing.md), [architecture](docs/architecture.md), [MCP concepts](docs/mcp-concepts.md), [request lifecycle](docs/request-lifecycle.md), [supported queries](docs/supported-queries.md), and [demo guide](docs/demo-guide.md).
+- `docs/` — Deep-dive guides on [repo map](docs/repo-map.md), [agent architecture](docs/agent-architecture.md), [multi-server self-healing](docs/usecase-multi-server-self-healing.md), [DoD regression](docs/usecase-dod-regression.md), [trade version re-runs](docs/usecase-trade-version-rerun.md), [architecture](docs/architecture.md), [MCP concepts](docs/mcp-concepts.md), [request lifecycle](docs/request-lifecycle.md), [supported queries](docs/supported-queries.md), and [demo guide](docs/demo-guide.md).
 - `.antigravity/skills/` — Repo-local agent skills for adding MCP experiments and seeding new risk scenarios.
 - `tests/` — Pytest suite for API, seed data, and MCP behavior.
 
