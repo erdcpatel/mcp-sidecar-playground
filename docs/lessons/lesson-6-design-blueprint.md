@@ -62,7 +62,35 @@ Classify every tool before implementation:
 
 ---
 
-## 6. Copy-Pasteable Pre-Build Design Worksheet
+## 6. Extended Pre-Build Discovery (What Else to Collect)
+
+Before writing code, collect these 4 operational details from your domain and platform teams:
+
+1. **Data Volume & Latency Profile**:
+   - Expected row counts per query (`50` vs `500,000`?), required filter/pagination parameters, and whether any operation takes `>5s` (requiring `ctx.report_progress` or async job IDs).
+2. **Error Taxonomy & Idempotency Rules**:
+   - Full list of domain error codes, **which ones are auto-recoverable vs. manual-only** (e.g., `MISSING_VOL_SURFACE` vs `INVALID_COUNTERPARTY`), and whether retrying a mutating tool twice is safe.
+3. **Auth, RBAC & Audit Trail Requirements**:
+   - Which user roles can run read-only vs. mutating tools? Does every mutation require an audit record (`ticket_id`, `actor`, `reason`)?
+4. **Fallback & Degradation Behavior**:
+   - What should the Agent do if an MCP server is unreachable, an API times out, or a query returns 0 rows? *(Never let the LLM guess missing numbers.)*
+
+---
+
+## 7. What to Avoid (6 Common Anti-Patterns)
+
+| Anti-Pattern | Why It Fails | What to Do Instead |
+| :--- | :--- | :--- |
+| **1. The "Swagger Dump" Trap** | Exposing 40+ raw CRUD endpoints 1:1 overwhelms small/local LLMs and wastes turns. | Build **5–12 AI-shaped tools** per server that aggregate multi-step lookups in Python. |
+| **2. Unbounded Payload Dumps** | Returning thousands of raw rows blows up context windows and causes hallucinations. | Enforce `limit` defaults, server-side filters, and compact summary objects. |
+| **3. Unprotected Mutations** | Letting an LLM run destructive/state-changing tools autonomously risks bad writes. | Route mutating tools through a **LangGraph `interrupt()` Approval Gate**. |
+| **4. Math or Secrets in Prompts** | LLMs miscalculate deltas/percentages; secrets in prompts leak across traces. | Compute math deterministically in Python/SQL; keep credentials in server env vars. |
+| **5. `stdout` Pollution in `stdio`** | `print("debug")` in a `stdio` server corrupts JSON-RPC frames. | Log to `stderr` only and pass `show_banner=False` to FastMCP. |
+| **6. Skipping Golden Evals** | Without ground-truth test cases, you can't tell if a model swap broke tool accuracy. | Collect **5–10 golden questions + expected answers** before coding. |
+
+---
+
+## 8. Copy-Pasteable Pre-Build Design Worksheet
 
 Use this template with your team before building a new MCP + Agent system:
 
