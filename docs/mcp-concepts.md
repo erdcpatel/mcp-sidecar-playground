@@ -6,18 +6,18 @@ The **Model Context Protocol (MCP)** standardizes how an AI Host application con
 
 ```mermaid
 flowchart LR
-    Agent["Agent Orchestrator (LangGraph / DeepAgents / Raw Host)"] -->|"langchain-mcp-adapters or ClientSession"| Client["MCP Client"]
-    Client <-->|"stdio or streamable-http"| Server["FastMCP Server (risk-batch-mcp)"]
+    Agent["Agent Orchestrator (LangGraph / DeepAgents / Raw Host)"] -->|"MultiServerMCPClient / ClientSession"| Client["MCP Clients"]
+    Client <-->|"stdio or streamable-http"| Server["3 FastMCP Servers<br/>(risk-batch, infra-ops, market-data)"]
     subgraph Server
-        T["9 Tools (Model-controlled)"]
+        T["14 Tools (Model-controlled)"]
         R["3 Resources (App-controlled)"]
         P["2 Prompts (User-controlled)"]
     end
 ```
 
 1. **Host / Agent Orchestrator**: The application layer (`agent_orchestrator/` + `backend/app/host/`) that manages the LLM (`qwen3:8b`), Skills, Knowledge, and MCP Client connections.
-2. **Client**: Protocol connector (`langchain-mcp-adapters` `MultiServerMCPClient` or `mcp.ClientSession`) maintaining the connection to FastMCP.
-3. **Server**: Our `FastMCP` process (`mcp_server/server.py`) exposing capabilities over `stdio` or `streamable-http`.
+2. **Client**: Protocol connector (`langchain-mcp-adapters` `MultiServerMCPClient` or `mcp.ClientSession`) maintaining 1:1 connections to each MCP Server.
+3. **Servers**: Three `FastMCP` processes (`risk-batch-mcp`, `infra-ops-mcp`, `market-data-mcp`) exposing domain capabilities over `stdio` or `streamable-http`.
 
 ## 2. Core MCP Primitives
 
@@ -35,7 +35,7 @@ flowchart LR
 ## 4. What to Watch in the Live Trace Panel
 
 When you ask a question in **LangGraph** mode, observe the exact sequence:
-1. `mcp_connect` + `tools_list` -> Agent discovers all 9 MCP tools.
+1. `mcp_connect` + `tools_list` -> Agent discovers all 14 MCP tools across 3 servers.
 2. `graph_node` (`prepare_context`) -> `skill_loaded` + `knowledge_hit` inject domain SOPs and SLA runbooks.
 3. `graph_node` (`agent_node`) -> `qwen3:8b` decides whether to answer or emit `mcp_tool_call`.
 4. `graph_node` (`tool_node` or `approval_gate`) -> Executes the MCP tool (or pauses for human approval on `rerun_failed_trades`) and emits `mcp_tool_result`.

@@ -15,10 +15,10 @@ flowchart TB
         Raw["Raw MCP Host Baseline (backend/app/host/mcp_host.py)"]
     end
 
-    subgraph Sidecar["3. FastMCP Sidecar (mcp_server/server.py)"]
-        Tools["9 Tools (API-wrapped + Analytical + Workflow Diagram)"]
-        Res["3 Resources (risk://...)"]
-        Prompts["2 Prompts"]
+    subgraph Sidecar["3. FastMCP Sidecars (mcp_server/)"]
+        Risk["risk-batch-mcp (9 Tools, 3 Resources, 2 Prompts)"]
+        Infra["infra-ops-mcp (3 Tools: locks & tickets)"]
+        Mkt["market-data-mcp (2 Tools: feed health)"]
     end
 
     subgraph Backend["4. FastAPI App (:8000)"]
@@ -40,7 +40,7 @@ flowchart TB
     LG <-->|"langchain-mcp-adapters"| Sidecar
     DA <-->|"langchain-mcp-adapters"| Sidecar
     Raw <-->|"mcp ClientSession"| Sidecar
-    Tools -->|"httpx REST"| Domain
+    Risk -->|"httpx REST"| Domain
     Domain <-->|"SQLAlchemy async"| DB
 ```
 
@@ -50,7 +50,7 @@ flowchart TB
 | :--- | :--- | :--- |
 | **React UI** (`frontend/`) | Chat interface, Mermaid SVG renderer, HITL approval card, Live Trace & Data Explorer | `:5173` (dev) or served at `:8000` |
 | **Agent Orchestrator** (`agent_orchestrator/`) | Routes intent, loads SOP `skills/*.md`, retrieves local `knowledge.py`, runs LangGraph/DeepAgents, enforces HITL `interrupt()` | In-process via `/api/v1/chat/*` |
-| **FastMCP Server** (`mcp_server/`) | Exposes 9 Tools, 3 Resources, and 2 Prompts | `stdio` or `:8001/mcp` (`streamable-http`) |
+| **FastMCP Sidecars** (`mcp_server/`) | **3 MCP servers** (`risk-batch-mcp`, `infra-ops-mcp`, `market-data-mcp`): **14 Tools**, 3 Resources, 2 Prompts | `stdio` or `:8001/mcp` (`streamable-http`) |
 | **FastAPI Domain API** (`backend/app/routers/`) | Source-of-truth REST API for risk batches, steps, trades, DoD diffs, and re-runs | `:8000` (`/api/v1/...`) |
 | **Ollama (`qwen3:8b`)** | 100% local LLM reasoning & tool-call selection | `:11434/v1` |
 | **SQLite** (`data/risk_batches.db`) | Persistent relational store for 30 business days of risk batch runs (`123` runs, `4,913` trade rows) | Local file |

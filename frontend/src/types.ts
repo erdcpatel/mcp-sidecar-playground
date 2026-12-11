@@ -31,6 +31,7 @@ export interface TraceEvent {
 
 export interface McpCapabilities {
   transport: string;
+  servers?: string[];
   tools: { name: string; description?: string; input_schema?: unknown }[];
   resources: { uri: string; name: string; description?: string }[];
   resource_templates: { uri_template: string; name: string; description?: string }[];

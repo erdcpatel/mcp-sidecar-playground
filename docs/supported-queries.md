@@ -8,6 +8,7 @@ This reference lists the types of questions the **MCP Sidecar Playground** suppo
 
 | Query Category | Example Question | Skill Loaded (LangGraph) | MCP Tool / Resource Used |
 | :--- | :--- | :--- | :--- |
+| **Cross-System Self-Healing (3 MCP Servers)** | *"Diagnose today's stuck `STRESS_TEST_CCAR` and failed `EOD_VAR_CALC`, check upstream grid locks and market data feeds, and remediate what is safe."* | `cross-system-remediation` | `diagnose_stuck_or_failed_batches`, `check_grid_lock`, `list_all_feed_statuses`, `release_grid_lock`, `rerun_failed_trades` |
 | **Daily Cross-Batch Summary** | *"Summarize today's risk batches and highlight any stuck or failed runs."* | `stuck-batch-triage` | `get_daily_summary`, `diagnose_stuck_or_failed_batches` |
 | **Historical Date Summary** | *"What was the batch summary on 2026-12-04?"* | `stuck-batch-triage` | `get_daily_summary(business_date="2026-12-04")` |
 | **Batch Workflow Diagram** | *"Show me the workflow diagram for `RUN-20261210-STRESS_TEST_CCAR-R1` and where it is stuck."* | `workflow-visualization` | `get_batch_workflow_diagram` (renders live Mermaid SVG) |

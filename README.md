@@ -10,7 +10,7 @@ The playground is modeled around a **Daily Batch Finance Risk Calculations** dom
 flowchart LR
     UI["React Chat & MCP Lab UI"] <-->|"SSE (Tokens, Traces, Approvals)"| AGENT["Agent Orchestrator (LangGraph / DeepAgents + Skills + Knowledge)"]
     AGENT <-->|"ChatOpenAI"| LLM["Ollama (qwen3:8b)"]
-    AGENT <-->|"langchain-mcp-adapters (stdio / HTTP)"| MCP["FastMCP Server (Tools, Resources, Prompts)"]
+    AGENT <-->|"MultiServerMCPClient (stdio / HTTP)"| MCP["3 FastMCP Servers (risk-batch, infra-ops, market-data)"]
     MCP -->|"HTTP REST calls"| API["FastAPI Domain API (/api/v1/...)"]
     API <-->|"SQLAlchemy async"| DB[("SQLite (data/risk_batches.db)")]
 ```
@@ -30,9 +30,9 @@ flowchart LR
 
 - `agent_orchestrator/` — LangGraph workflow orchestrator, DeepAgents harness, domain `skills/*.md`, and local `knowledge.py` (sits between UI and MCP).
 - `backend/` — FastAPI Domain REST API, SQLAlchemy async models, deterministic seed data, and SSE chat gateway.
-- `mcp_server/` — FastMCP sidecar exposing 9 Tools, 3 Resources, and 2 Prompts over `stdio` or `streamable-http`.
+- `mcp_server/` — Three FastMCP sidecars (`risk-batch-mcp`, `infra-ops-mcp`, `market-data-mcp`) exposing **14 Tools**, **3 Resources**, and **2 Prompts** over `stdio` or `streamable-http`.
 - `frontend/` — React + Vite + TypeScript chat window, Mermaid workflow renderer, HITL approval card, and Live MCP Inspector.
-- `docs/` — Deep-dive guides on [repo map](docs/repo-map.md), [agent architecture](docs/agent-architecture.md), [architecture](docs/architecture.md), [MCP concepts](docs/mcp-concepts.md), [request lifecycle](docs/request-lifecycle.md), [supported queries](docs/supported-queries.md), and [demo guide](docs/demo-guide.md).
+- `docs/` — Deep-dive guides on [repo map](docs/repo-map.md), [agent architecture](docs/agent-architecture.md), [multi-server self-healing use case](docs/usecase-multi-server-self-healing.md), [architecture](docs/architecture.md), [MCP concepts](docs/mcp-concepts.md), [request lifecycle](docs/request-lifecycle.md), [supported queries](docs/supported-queries.md), and [demo guide](docs/demo-guide.md).
 - `.antigravity/skills/` — Repo-local agent skills for adding MCP experiments and seeding new risk scenarios.
 - `tests/` — Pytest suite for API, seed data, and MCP behavior.
 
@@ -82,7 +82,7 @@ python -m mcp_server.server --transport streamable-http
 
 - [x] **Phase 0**: Repo structure, documentation, and agent skills
 - [x] **Phase 1**: SQLite risk-batch schema, deterministic seed generator, and FastAPI REST API
-- [x] **Phase 2**: FastMCP server (`9` Tools, `3` Resources, `2` Prompts, `stdio` + `streamable-http`)
+- [x] **Phase 2**: Multi-Server FastMCP (`risk-batch-mcp`, `infra-ops-mcp`, `market-data-mcp`: **14** Tools, **3** Resources, **2** Prompts)
 - [x] **Phase 3**: Agent Orchestrator (`LangGraph` + `DeepAgents` + `Skills` + `Knowledge` + HITL `interrupt()`)
 - [x] **Phase 4**: React Chat Window, Mermaid Workflow Renderer, HITL Approval Card & Live Trace Inspector
 - [ ] **Phase 5**: Advanced MCP experiments (live progress bar streaming, semantic RAG, multi-server MCP)

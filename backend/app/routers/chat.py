@@ -4,8 +4,14 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from langchain_mcp_adapters.client import MultiServerMCPClient
+
 from agent_orchestrator.deep_agent_runner import stream_deepagent_chat
-from agent_orchestrator.langgraph_agent import resume_langgraph_approval, stream_langgraph_chat
+from agent_orchestrator.langgraph_agent import (
+    build_mcp_client_config,
+    resume_langgraph_approval,
+    stream_langgraph_chat,
+)
 from backend.app.host.mcp_host import (
     DEFAULT_LLM_MODEL,
     get_mcp_capabilities,
@@ -46,9 +52,22 @@ class PromptGetRequest(BaseModel):
 
 @router.get("/mcp/capabilities")
 async def mcp_capabilities(transport: str = Query(default="stdio")):
-    """Inspect active MCP tools, resources, resource templates, and prompts."""
+    """Inspect active MCP tools (across all 3 servers), resources, resource templates, and prompts."""
     try:
-        return await get_mcp_capabilities(transport=transport)
+        caps = await get_mcp_capabilities(transport=transport)
+        # Also include tools from companion MCP servers (infra-ops-mcp & market-data-mcp)
+        multi_client = MultiServerMCPClient(build_mcp_client_config(transport))
+        all_tools = await multi_client.get_tools()
+        caps["tools"] = [
+            {
+                "name": t.name,
+                "description": t.description,
+                "input_schema": getattr(t, "args_schema", None),
+            }
+            for t in all_tools
+        ]
+        caps["servers"] = ["risk-batch-mcp", "infra-ops-mcp", "market-data-mcp"]
+        return caps
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Failed to connect to MCP ({transport}): {exc}") from exc
 

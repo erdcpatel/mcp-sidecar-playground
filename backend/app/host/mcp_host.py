@@ -114,7 +114,11 @@ async def get_mcp_capabilities(
                     "name": rt.name,
                     "description": rt.description,
                 }
-                for rt in templates_res.resource_templates
+                for rt in (
+                    getattr(templates_res, "resource_templates", None)
+                    or getattr(templates_res, "resourceTemplates", None)
+                    or []
+                )
             ],
             "prompts": [
                 {

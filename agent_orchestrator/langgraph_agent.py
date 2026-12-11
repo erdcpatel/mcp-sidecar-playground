@@ -24,7 +24,7 @@ MCP_HTTP_URL = os.getenv("MCP_HTTP_URL", "http://127.0.0.1:8001/mcp")
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILLS_DIR = Path(__file__).resolve().parent / "skills"
-MUTATING_TOOLS = {"rerun_failed_trades"}
+MUTATING_TOOLS = {"rerun_failed_trades", "release_grid_lock"}
 
 # Shared checkpointer so LangGraph interrupt() / Command(resume=...) works across HTTP requests
 _CHECKPOINTER = MemorySaver()
@@ -49,6 +49,8 @@ def _sse(event_type: str, data: dict[str, Any]) -> str:
 def select_skill_name(query: str) -> str:
     """Route user query to the best-matching SOP skill markdown file."""
     q = query.lower()
+    if any(k in q for k in ("upstream", "feed", "lock", "ticket", "incident", "heal", "remediate", "safe")):
+        return "cross-system-remediation"
     if any(k in q for k in ("diagram", "workflow", "flowchart", "mermaid", "pipeline")):
         return "workflow-visualization"
     if any(k in q for k in ("day-over-day", "dod", "slow", "slower", "bottleneck", "compare")):
@@ -66,20 +68,30 @@ def load_skill_text(skill_name: str) -> str:
 
 
 def build_mcp_client_config(transport: str = "stdio") -> dict[str, Any]:
-    if transport == "streamable-http":
-        return {
-            "risk-batch-mcp": {
-                "transport": "streamable_http",
-                "url": MCP_HTTP_URL,
-            }
-        }
-    return {
-        "risk-batch-mcp": {
+    risk_cfg = (
+        {"transport": "streamable_http", "url": MCP_HTTP_URL}
+        if transport == "streamable-http"
+        else {
             "transport": "stdio",
             "command": sys.executable,
             "args": ["-m", "mcp_server.server", "--transport", "stdio"],
             "cwd": str(REPO_ROOT),
         }
+    )
+    return {
+        "risk-batch-mcp": risk_cfg,
+        "infra-ops-mcp": {
+            "transport": "stdio",
+            "command": sys.executable,
+            "args": ["-m", "mcp_server.infra_ops_server", "--transport", "stdio"],
+            "cwd": str(REPO_ROOT),
+        },
+        "market-data-mcp": {
+            "transport": "stdio",
+            "command": sys.executable,
+            "args": ["-m", "mcp_server.market_data_server", "--transport", "stdio"],
+            "cwd": str(REPO_ROOT),
+        },
     }
 
 

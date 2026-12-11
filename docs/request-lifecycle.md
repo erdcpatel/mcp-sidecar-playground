@@ -4,7 +4,7 @@ This guide traces what happens behind the scenes when you ask a question in the 
 
 > **"Compare `EOD_GREEKS_RISK` Day-over-Day and find which sub-step slowed down."**
 
-The local LLM (`qwen3:8b`) **never** touches SQLite, SQL, or FastAPI URLs directly. It only sees the Skill/Knowledge injected by the Agent Orchestrator and the 9 MCP tools exposed by FastMCP.
+The local LLM (`qwen3:8b`) **never** touches SQLite, SQL, or FastAPI URLs directly. It only sees the Skill/Knowledge injected by the Agent Orchestrator and the **14 MCP tools** exposed across **3 FastMCP servers** (`risk-batch-mcp`, `infra-ops-mcp`, `market-data-mcp`).
 
 ---
 
@@ -16,7 +16,7 @@ The local LLM (`qwen3:8b`) **never** touches SQLite, SQL, or FastAPI URLs direct
 | **FastAPI Chat Gateway** | `backend/app/routers/chat.py` | Routes `/api/v1/chat/stream` to the selected orchestrator and `/api/v1/chat/approve` to resume paused LangGraph interrupts. |
 | **Agent Orchestrator** | `agent_orchestrator/langgraph_agent.py`, `skills/*.md`, `knowledge.py` | Runs the `StateGraph`: loads the matching SOP Skill, retrieves local Knowledge, binds MCP tools via `langchain-mcp-adapters`, and enforces the `approval_gate` (`interrupt()`) before mutating tools. |
 | **Ollama (`qwen3:8b`)** | Local `:11434/v1` | Decides *which* MCP tool(s) to call and with *what* arguments (Turn 1), then synthesizes the returned JSON into a structured answer (Turn 2). |
-| **FastMCP Server (Sidecar)** | `mcp_server/server.py` | Exposes 9 Tools, 3 Resources, and 2 Prompts over `stdio` or `streamable-http`. Adds analytical logic (`top_bottleneck_step`, Mermaid diagrams) on top of REST APIs. |
+| **FastMCP Sidecars** | `mcp_server/server.py`, `infra_ops_server.py`, `market_data_server.py` | **3 MCP servers** exposing **14 Tools**, 3 Resources, and 2 Prompts over `stdio` or `streamable-http`. |
 | **FastAPI Domain API + SQLite** | `backend/app/routers/batches.py`, `data/risk_batches.db` | Queries `BatchRun` and `BatchStep` tables and computes raw Day-over-Day deltas. |
 
 ---
@@ -35,12 +35,12 @@ sequenceDiagram
 
     User->>UI: Ask "Compare EOD_GREEKS_RISK Day-over-Day..."
     UI->>Agent: POST /api/v1/chat/stream (mode="langgraph")
-    Agent->>MCP: MultiServerMCPClient.get_tools()
-    MCP-->>Agent: 9 MCP tools
+    Agent->>MCP: MultiServerMCPClient.get_tools() across 3 servers
+    MCP-->>Agent: 14 MCP tools (risk-batch, infra-ops, market-data)
     Note over UI,Agent: Trace: mcp_connect + tools_list
     Agent->>Agent: prepare_context (load dod-regression-review.md + knowledge.py)
     Note over UI,Agent: Trace: graph_node + skill_loaded + knowledge_hit
-    Agent->>LLM: agent_node Turn 1 (Skill + Knowledge + 9 tools)
+    Agent->>LLM: agent_node Turn 1 (Skill + Knowledge + 14 tools)
     LLM-->>Agent: tool_call: compare_batch_dod(batch_name="EOD_GREEKS_RISK")
     Note over UI,Agent: Trace: mcp_tool_call
     Agent->>MCP: tool_node -> call_tool("compare_batch_dod")
@@ -62,7 +62,7 @@ sequenceDiagram
 ## 3. Step-by-Step Breakdown (Mapped to Live Trace Events)
 
 1. **UI → Gateway (`POST /api/v1/chat/stream`)**: `sendMessage()` opens an SSE stream with `mode: "langgraph"` (or `"deepagent"` / `"raw"`).
-2. **Agent → FastMCP (`mcp_connect` → `tools_list`)**: `MultiServerMCPClient` connects over `stdio` or `streamable-http` and discovers all 9 MCP tools.
+2. **Agent → FastMCP (`mcp_connect` → `tools_list`)**: `MultiServerMCPClient` connects to all 3 MCP servers (`risk-batch-mcp`, `infra-ops-mcp`, `market-data-mcp`) and discovers all 14 MCP tools.
 3. **Agent Context Preparation (`graph_node: prepare_context` → `skill_loaded` → `knowledge_hit`)**: `select_skill_name()` loads `dod-regression-review.md` and `retrieve_knowledge()` pulls the `EOD_GREEKS_RISK` SLA policy.
 4. **Agent → Ollama (`graph_node: agent_node` → `mcp_tool_call`)**: `qwen3:8b` emits `compare_batch_dod(batch_name="EOD_GREEKS_RISK")`.
 5. **Agent → FastMCP → Domain API → SQLite (`graph_node: tool_node` → `mcp_tool_result`)**: FastMCP calls `GET /api/v1/batches/compare-dod`, computes `top_bottleneck_step`, and returns the JSON.

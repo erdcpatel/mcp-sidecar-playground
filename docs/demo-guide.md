@@ -29,7 +29,7 @@ Open **http://localhost:8000/**.
 
 ### Scene 1: Cross-Batch Triage (`2026-12-10`)
 - **Prompt**: *"Summarize today's risk batches and highlight any stuck or failed runs."*
-- **What to point out in Live Trace**: `mcp_connect` (`langgraph`) → `tools_list` (9 tools) → `skill_loaded` (`stuck-batch-triage`) → `knowledge_hit` → `get_daily_summary` + `diagnose_stuck_or_failed_batches`.
+- **What to point out in Live Trace**: `mcp_connect` (`langgraph`) → `tools_list` (14 tools across 3 MCP servers) → `skill_loaded` (`stuck-batch-triage`) → `knowledge_hit` → `get_daily_summary` + `diagnose_stuck_or_failed_batches`.
 - **Expected numbers**: `5` runs (`2` `COMPLETED`, `1` `PARTIAL_SUCCESS`, `1` `FAILED`, `1` `STUCK`), `240` trades (`193` OK, `43` failed, `4` stuck).
 
 ### Scene 2: Visual Workflow Diagram (Where Is It Stuck?)
@@ -47,6 +47,11 @@ Open **http://localhost:8000/**.
   - **Expected**: `v1` (`INITIAL`, `FAILED`, `PRICING_TIMEOUT`) → `v2` (`AUTO_RETRY`, `FAILED`, `STALE_FX_RATE`) → `v3` (`MANUAL_PATCH`, `SUCCESS`).
 - **Prompt B**: *"What happened to STRESS_TEST_CCAR on 2026-12-04? Compare all its run versions."*
   - **Expected**: `R1` (`FAILED` at step 1 `MARKET_DATA_FEED_DOWN`) → `R2` (`PARTIAL_SUCCESS`, `38/40`) → `R3` (`COMPLETED`, `40/40`).
+
+### Scene 6: Multi-Server Self-Healing (3 MCP Servers + HITL Gate)
+- **Doc**: See [usecase-multi-server-self-healing.md](usecase-multi-server-self-healing.md) for the full sequence diagram and file breakdown.
+- **Prompt**: *"Diagnose today's stuck STRESS_TEST_CCAR and failed EOD_VAR_CALC, check upstream grid locks and market data feeds, and remediate what is safe."*
+- **What to point out**: `skill_loaded` (`cross-system-remediation`) → agent calls tools across **all 3 MCP servers** (`risk-batch-mcp`, `infra-ops-mcp`, `market-data-mcp`) → pauses at `approval_gate` before releasing `risk-grid-04` or re-running safe trades.
 
 ### Scene 5: Human-in-the-Loop Approval Gate + Mode & Transport Switch
 - **Prompt**: *"Re-run the remaining failed trades in RUN-20261210-EOD_VAR_CALC-R1."*

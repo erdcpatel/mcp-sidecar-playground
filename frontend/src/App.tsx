@@ -33,7 +33,7 @@ import type {
 } from "./types";
 
 const STARTER_PROMPTS = [
-  "Summarize today's risk batches and highlight any stuck or failed runs.",
+  "Diagnose today's stuck STRESS_TEST_CCAR and failed EOD_VAR_CALC, check upstream grid locks and market data feeds, and remediate what is safe.",
   "Show me the workflow diagram for RUN-20261210-STRESS_TEST_CCAR-R1 and where it is stuck.",
   "Compare EOD_GREEKS_RISK Day-over-Day and find which sub-step slowed down.",
   "In EOD_VAR_CALC today, which trades failed and which succeeded in v2 re-run?",
@@ -690,6 +690,19 @@ export default function App() {
 
                 {capabilities && (
                   <>
+                    {capabilities.servers && capabilities.servers.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] text-slate-400">Servers:</span>
+                        {capabilities.servers.map((srv) => (
+                          <span
+                            key={srv}
+                            className="px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 font-mono text-[11px] text-indigo-300"
+                          >
+                            {srv}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     <div>
                       <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
                         <Wrench className="w-3.5 h-3.5" /> Tools ({capabilities.tools.length})
