@@ -41,7 +41,7 @@ def _now_ms() -> int:
 async def open_mcp_session(transport: str = "stdio") -> AsyncGenerator[ClientSession, None]:
     """Open an MCP ClientSession over stdio (child process) or streamable-http."""
     if transport == "streamable-http":
-        async with streamable_http_client(MCP_HTTP_URL) as (read, write):
+        async with streamable_http_client(MCP_HTTP_URL) as (read, write, *_):
             async with ClientSession(read, write) as session:
                 await session.initialize()
                 yield session
