@@ -90,9 +90,35 @@ Before writing code, collect these 4 operational details from your domain and pl
 
 ---
 
-## 8. Copy-Pasteable Pre-Build Design Worksheet
+## 8. Pre-Build Design Worksheet
 
-Use this template with your team before building a new MCP + Agent system:
+Use this worksheet with your team before building a new MCP + Agent system:
+
+### A. Top 5 User Questions ("Jobs to Be Done")
+1. *(Question 1 — e.g., "Why was today's batch slower than yesterday?")*
+2. *(Question 2 — e.g., "Which trades failed and can we safely re-run them?")*
+
+### B. MCP Server Boundaries
+- **Server 1 (`...-mcp`)**: owns *(domain / data source)*
+- **Server 2 (`...-mcp`)**: owns *(domain / data source)*
+
+### C. Capability Map
+| Capability | Primitive (`Tool` / `Resource` / `Prompt` / `Skill`) | Risk (`Read` / `Mutating`) | Max Output Limit |
+| :--- | :--- | :--- | :--- |
+| *(Example)* `list_failed_trades` | `Tool` | `Read` | `50` rows |
+| *(Example)* `rerun_failed_trades` | `Tool` | `Mutating (HITL Gate)` | `100` trades |
+
+### D. Transport & Agent Mode
+- **Transport**: `[ ] stdio (local)` · `[ ] streamable-http (shared/remote)`
+- **Orchestrator**: `[ ] LangGraph (workflows + HITL)` · `[ ] DeepAgent` · `[ ] Raw Host`
+
+### E. Golden Eval Set (5 Ground-Truth Test Cases)
+| Test Question | Expected Tool(s) | Expected Ground-Truth Answer |
+| :--- | :--- | :--- |
+| *(Example)* "Compare EOD_GREEKS_RISK DoD" | `compare_batch_dod` | `+1365s (+129.4%)`, `PRICING_VALUATION` |
+
+<details>
+<summary>Raw Markdown Template (Click to Copy)</summary>
 
 ```markdown
 ## System Name: ______________________
@@ -119,3 +145,5 @@ Use this template with your team before building a new MCP + Agent system:
 | :--- | :--- | :--- |
 | ... | ... | ... |
 ```
+
+</details>
