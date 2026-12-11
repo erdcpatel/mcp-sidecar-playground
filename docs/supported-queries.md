@@ -6,18 +6,18 @@ This reference lists the types of questions the **MCP Sidecar Playground** suppo
 
 ## Quick Capability Matrix
 
-| Query Category | Example Question | MCP Tool / Resource Used |
-| :--- | :--- | :--- |
-| **Daily Cross-Batch Summary** | *"Summarize today's risk batches and highlight any stuck or failed runs."* | `get_daily_summary`, `diagnose_stuck_or_failed_batches` |
-| **Historical Date Summary** | *"What was the batch summary on 2026-12-04?"* | `get_daily_summary(business_date="2026-12-04")` |
-| **Batch Workflow Diagram** | *"Show me the workflow diagram for `RUN-20261210-STRESS_TEST_CCAR-R1` and where it is stuck."* | `get_batch_workflow_diagram` (renders live Mermaid SVG) |
-| **Day-over-Day (DoD) Comparison** | *"Compare `EOD_GREEKS_RISK` Day-over-Day and find which sub-step slowed down."* | `compare_batch_dod` |
-| **Full Batch Re-Run (`R1` → `R2` → `R3`)** | *"What happened to `STRESS_TEST_CCAR` on 2026-12-04? Compare all its run versions."* | `list_batch_runs`, `get_batch_detail` |
-| **Sub-Step Bottleneck Drill-Down** | *"Show all 6 sub-steps and durations for `RUN-20261210-EOD_GREEKS_RISK-R1`."* | `get_batch_detail` |
-| **Trade-Level Failure Drill-Down** | *"In `RUN-20261210-EOD_VAR_CALC-R1`, which trades are still failing?"* | `list_batch_trades(status="FAILED")` |
-| **Trade Version History (`v1` → `v2` → `v3`)** | *"Check the full version history of trade `TRD-IR0010` in `RUN-20261208-EOD_VAR_CALC-R1`."* | `get_trade_history` |
-| **Error Code & Runbook Lookup** | *"What does `GRID_WORKER_LOCK_TIMEOUT` mean and how do we fix it?"* | `risk://failure-codes` (MCP Resource) |
-| **Live Trade Re-Run (Mutation)** | *"Re-run the remaining failed trades in `RUN-20261210-EOD_VAR_CALC-R1`."* | `rerun_failed_trades` |
+| Query Category | Example Question | Skill Loaded (LangGraph) | MCP Tool / Resource Used |
+| :--- | :--- | :--- | :--- |
+| **Daily Cross-Batch Summary** | *"Summarize today's risk batches and highlight any stuck or failed runs."* | `stuck-batch-triage` | `get_daily_summary`, `diagnose_stuck_or_failed_batches` |
+| **Historical Date Summary** | *"What was the batch summary on 2026-12-04?"* | `stuck-batch-triage` | `get_daily_summary(business_date="2026-12-04")` |
+| **Batch Workflow Diagram** | *"Show me the workflow diagram for `RUN-20261210-STRESS_TEST_CCAR-R1` and where it is stuck."* | `workflow-visualization` | `get_batch_workflow_diagram` (renders live Mermaid SVG) |
+| **Day-over-Day (DoD) Comparison** | *"Compare `EOD_GREEKS_RISK` Day-over-Day and find which sub-step slowed down."* | `dod-regression-review` | `compare_batch_dod` |
+| **Full Batch Re-Run (`R1` → `R2` → `R3`)** | *"What happened to `STRESS_TEST_CCAR` on 2026-12-04? Compare all its run versions."* | `dod-regression-review` | `list_batch_runs`, `get_batch_detail` |
+| **Sub-Step Bottleneck Drill-Down** | *"Show all 6 sub-steps and durations for `RUN-20261210-EOD_GREEKS_RISK-R1`."* | `stuck-batch-triage` | `get_batch_detail` |
+| **Trade-Level Failure Drill-Down** | *"In `RUN-20261210-EOD_VAR_CALC-R1`, which trades are still failing?"* | `trade-rerun-remediation` | `list_batch_trades(status="FAILED")` |
+| **Trade Version History (`v1` → `v2` → `v3`)** | *"Check the full version history of trade `TRD-IR0010` in `RUN-20261208-EOD_VAR_CALC-R1`."* | `trade-rerun-remediation` | `get_trade_history` |
+| **Error Code & Runbook Lookup** | *"What does `GRID_WORKER_LOCK_TIMEOUT` mean and how do we fix it?"* | `stuck-batch-triage` | `risk://failure-codes` + `knowledge.py` |
+| **Live Trade Re-Run (HITL Gate)** | *"Re-run the remaining failed trades in `RUN-20261210-EOD_VAR_CALC-R1`."* | `trade-rerun-remediation` | `rerun_failed_trades` (pauses for Approval in LangGraph) |
 
 ---
 

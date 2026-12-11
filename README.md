@@ -15,6 +15,17 @@ flowchart LR
     API <-->|"SQLAlchemy async"| DB[("SQLite (data/risk_batches.db)")]
 ```
 
+## Screenshots
+
+### 1. LangGraph DoD Analysis + Live MCP & Skill/Knowledge Trace
+![LangGraph DoD Analysis and Live Trace](docs/images/01-langgraph-dod-analysis.png)
+
+### 2. Batch Workflow Mermaid Diagram + 6-Step Pipeline Inspector
+![Batch Workflow Mermaid Diagram and Risk Data Pipeline](docs/images/02-workflow-diagram-and-pipeline.png)
+
+### 3. Human-in-the-Loop Approval Gate (LangGraph Interrupt)
+![Human-in-the-Loop Approval Gate](docs/images/03-hitl-approval-gate.png)
+
 ## Project Layout
 
 - `agent_orchestrator/` — LangGraph workflow orchestrator, DeepAgents harness, domain `skills/*.md`, and local `knowledge.py` (sits between UI and MCP).
@@ -25,62 +36,53 @@ flowchart LR
 - `.antigravity/skills/` — Repo-local agent skills for adding MCP experiments and seeding new risk scenarios.
 - `tests/` — Pytest suite for API, seed data, and MCP behavior.
 
-## Quickstart (Phase 1: Domain API & Seed Data)
+## Quickstart (Fresh Clone Setup)
 
-Using your Python 3.11+ virtual environment (`pip install -e ".[dev]"`):
+**Prerequisites**: Python 3.11+, Node.js 18+, and [Ollama](https://ollama.com/).
 
 ```bash
-# 1. Seed the SQLite database (30 business days of daily risk batches)
+# 1. Create a virtual environment and install Python dependencies
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt   # or: pip install -e ".[dev]"
+
+# 2. (Optional) Copy .env.example to .env if you want to customize ports/models
+cp .env.example .env
+
+# 3. Start Ollama and pull the local model
+ollama serve &
+ollama pull qwen3:8b
+
+# 4. Seed the SQLite database (30 business days: 123 runs, 4,913 trade rows)
 python -m backend.scripts.seed_db
 
-# 2. Run the FastAPI server
-uvicorn backend.app.main:app --reload --port 8000
+# 5. Install frontend dependencies and build the React UI
+cd frontend && npm install && npm run build && cd ..
 
-# 3. Explore interactive OpenAPI docs
-open http://localhost:8000/docs
-
-# 4. Run tests
-pytest
+# 6. Run the app (serves React UI + FastAPI Domain API + Agent Orchestrator)
+uvicorn backend.app.main:app --port 8000
 ```
 
-## Phase 2: FastMCP Server
+Open **http://localhost:8000** for the AI Chat + Live MCP Lab UI, or **http://localhost:8000/docs** for the FastAPI Swagger UI.
 
-With FastAPI running on `:8000`, you can inspect and test the FastMCP server directly:
+### Optional: Verify Components Standalone
 
 ```bash
-# Verify stdio transport end-to-end (lists tools, resources, prompts, calls tools)
+# Run the full pytest suite
+pytest -v
+
+# Test the FastMCP server directly over stdio (requires FastAPI running on :8000)
 python -m mcp_server.verify_mcp
 
-# Or run FastMCP over Streamable HTTP on :8001/mcp
+# Run FastMCP over Streamable HTTP on :8001/mcp (for testing HTTP transport in the UI)
 python -m mcp_server.server --transport streamable-http
 ```
-
-## Phase 3 & 4: Local LLM (`qwen3:8b`) + React Chat & MCP Inspector UI
-
-1. **Start Ollama** (and ensure `qwen3:8b` is pulled):
-   ```bash
-   ollama serve
-   ollama pull qwen3:8b
-   ```
-
-2. **Build the React UI** (so FastAPI serves it directly at `http://localhost:8000`) **or** run Vite in dev mode:
-   ```bash
-   cd frontend && npm run build && cd ..
-   # Then start FastAPI:
-   uvicorn backend.app.main:app --reload --port 8000
-   ```
-   Open **http://localhost:8000** for the built-in AI Chat + Live MCP Protocol Inspector (or `cd frontend && npm run dev` for hot-reload on `:5173`).
-
-3. *(Optional)* To test **`streamable-http`** transport in the UI, start the FastMCP HTTP server in another terminal:
-   ```bash
-   python -m mcp_server.server --transport streamable-http
-   ```
 
 ## Roadmap
 
 - [x] **Phase 0**: Repo structure, documentation, and agent skills
 - [x] **Phase 1**: SQLite risk-batch schema, deterministic seed generator, and FastAPI REST API
-- [x] **Phase 2**: FastMCP server (Tools, Resources, Prompts, `stdio` + `streamable-http`)
-- [x] **Phase 3**: Local LLM (`ollama` / `qwen3:8b`) + MCP Host orchestrator with SSE trace streaming
-- [x] **Phase 4**: React Chat Window + Live MCP Protocol Inspector UI
-- [ ] **Phase 5**: Advanced MCP experiments (progress notifications, elicitation, tool-description sensitivity)
+- [x] **Phase 2**: FastMCP server (`9` Tools, `3` Resources, `2` Prompts, `stdio` + `streamable-http`)
+- [x] **Phase 3**: Agent Orchestrator (`LangGraph` + `DeepAgents` + `Skills` + `Knowledge` + HITL `interrupt()`)
+- [x] **Phase 4**: React Chat Window, Mermaid Workflow Renderer, HITL Approval Card & Live Trace Inspector
+- [ ] **Phase 5**: Advanced MCP experiments (live progress bar streaming, semantic RAG, multi-server MCP)

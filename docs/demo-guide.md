@@ -29,16 +29,17 @@ Open **http://localhost:8000/**.
 
 ### Scene 1: Cross-Batch Triage (`2026-12-10`)
 - **Prompt**: *"Summarize today's risk batches and highlight any stuck or failed runs."*
-- **What to point out in Live Trace**: `mcp_connect` → `tools_list` (9 tools) → `resource_read` (`risk://failure-codes`) → `get_daily_summary` + `diagnose_stuck_or_failed_batches`.
+- **What to point out in Live Trace**: `mcp_connect` (`langgraph`) → `tools_list` (9 tools) → `skill_loaded` (`stuck-batch-triage`) → `knowledge_hit` → `get_daily_summary` + `diagnose_stuck_or_failed_batches`.
 - **Expected numbers**: `5` runs (`2` `COMPLETED`, `1` `PARTIAL_SUCCESS`, `1` `FAILED`, `1` `STUCK`), `240` trades (`193` OK, `43` failed, `4` stuck).
 
 ### Scene 2: Visual Workflow Diagram (Where Is It Stuck?)
 - **Prompt**: *"Show me the workflow diagram for RUN-20261210-STRESS_TEST_CCAR-R1 and where it is stuck."*
-- **What to point out**: FastMCP's `get_batch_workflow_diagram` generates a deterministic Mermaid flowchart rendered live as a color-coded SVG in the chat bubble (`1..4` green `COMPLETED`, `5. VAR_AGGREGATION` purple `STUCK` with `GRID_WORKER_LOCK_TIMEOUT`, `6. REPORT_PUBLISH` dashed `SKIPPED`).
+- **What to point out**: `skill_loaded` (`workflow-visualization`) + `knowledge_hit` (`GRID_WORKER_LOCK_TIMEOUT` post-mortem). FastMCP's `get_batch_workflow_diagram` generates a Mermaid flowchart rendered live as a color-coded SVG in the chat bubble (`1..4` green `COMPLETED`, `5. VAR_AGGREGATION` purple `STUCK`, `6. REPORT_PUBLISH` dashed `SKIPPED`).
 - **Cross-check**: Open the **Risk Data** tab and click `STRESS_TEST_CCAR` to expand the 6-step pipeline.
 
 ### Scene 3: Day-over-Day (DoD) Regression
 - **Prompt**: *"Compare EOD_GREEKS_RISK Day-over-Day and find which sub-step slowed down."*
+- **What to point out**: `skill_loaded` (`dod-regression-review`) + `knowledge_hit` (`SLA & Bottleneck Guide` noting the 35m SLA).
 - **Expected numbers**: `2,420s` (`2026-12-10`) vs `1,055s` (`2026-12-09`) — **`+1,365s` (`+129.4%`)**, bottleneck in `PRICING_VALUATION` (`1,740s`).
 
 ### Scene 4: Multi-Version Trade & Batch Re-Runs
@@ -47,7 +48,8 @@ Open **http://localhost:8000/**.
 - **Prompt B**: *"What happened to STRESS_TEST_CCAR on 2026-12-04? Compare all its run versions."*
   - **Expected**: `R1` (`FAILED` at step 1 `MARKET_DATA_FEED_DOWN`) → `R2` (`PARTIAL_SUCCESS`, `38/40`) → `R3` (`COMPLETED`, `40/40`).
 
-### Scene 5: Live Mutation + Transport Switch
-- **Prompt**: *"Re-run the 3 remaining failed trades in RUN-20261210-EOD_VAR_CALC-R1."*
-- **Expected**: `EOD_VAR_CALC` flips from `PARTIAL_SUCCESS` to `COMPLETED` (`80/80` OK) in the **Risk Data** tab.
-- **Transport Switch**: Start FastMCP HTTP in a second terminal (`python -m mcp_server.server --transport streamable-http`), toggle **Transport → `streamable-http`** in the header, and re-run Scene 1.
+### Scene 5: Human-in-the-Loop Approval Gate + Mode & Transport Switch
+- **Prompt**: *"Re-run the remaining failed trades in RUN-20261210-EOD_VAR_CALC-R1."*
+- **What to point out**: In **LangGraph** mode, execution pauses at `approval_gate` (`interrupt()`) and displays the **Human-in-the-Loop Approval Required** card (`TRD-IR0052`, `TRD-IR0063`, `TRD-IR0071`). Click **Approve & Execute** (or **Reject**).
+- **Expected**: On approval, `EOD_VAR_CALC` flips from `PARTIAL_SUCCESS` to `COMPLETED` (`80/80` OK) in the **Risk Data** tab.
+- **Mode & Transport Switch**: Switch **Agent** between `LangGraph`, `DeepAgent`, and `Raw Host`, or start FastMCP HTTP (`python -m mcp_server.server --transport streamable-http`) and toggle **Transport → `streamable-http`**.

@@ -52,3 +52,10 @@ Every folder and file in `mcp-sidecar-playground` has one clear responsibility. 
 | `frontend/src/App.tsx` | Main split-pane UI: Chat window, Agent/Transport switchers, Approval card, Live Trace, Capabilities, and Risk Data explorer. |
 | `frontend/src/MermaidBlock.tsx` | Renders ` ```mermaid ` code blocks from chat responses into live SVG flowcharts. |
 | `frontend/src/types.ts` | TypeScript interfaces for SSE trace events, approvals, capabilities, and batch data. |
+
+### 5. Config, Dependencies & Tests
+| File | Role |
+| :--- | :--- |
+| `requirements.txt` & `pyproject.toml` | Python dependencies (`fastapi`, `fastmcp`, `mcp`, `langgraph`, `langchain-mcp-adapters`, `deepagents`, `pytest`). |
+| `.env.example` | Default environment variables (`LLM_BASE_URL`, `LLM_MODEL`, `DATABASE_URL`, `MCP_TRANSPORT`). |
+| `tests/` | Pytest suite (`test_api.py`, `test_mcp_server.py`, `test_chat_host.py`, `test_agent_orchestrator.py`). |
