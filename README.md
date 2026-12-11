@@ -8,19 +8,20 @@ The playground is modeled around a **Daily Batch Finance Risk Calculations** dom
 
 ```mermaid
 flowchart LR
-    UI["React Chat & MCP Lab UI"] <-->|"HTTP + SSE (Chat & Live Trace)"| HOST["FastAPI (MCP Host + Domain REST API)"]
-    HOST <-->|"OpenAI-compatible /v1"| LLM["Ollama (qwen3:8b)"]
-    HOST <-->|"MCP (stdio / streamable-http)"| MCP["FastMCP Server (Tools, Resources, Prompts)"]
-    MCP -->|"HTTP REST calls"| HOST
-    HOST <-->|"SQLAlchemy async"| DB[("SQLite (data/risk_batches.db)")]
+    UI["React Chat & MCP Lab UI"] <-->|"SSE (Tokens, Traces, Approvals)"| AGENT["Agent Orchestrator (LangGraph / DeepAgents + Skills + Knowledge)"]
+    AGENT <-->|"ChatOpenAI"| LLM["Ollama (qwen3:8b)"]
+    AGENT <-->|"langchain-mcp-adapters (stdio / HTTP)"| MCP["FastMCP Server (Tools, Resources, Prompts)"]
+    MCP -->|"HTTP REST calls"| API["FastAPI Domain API (/api/v1/...)"]
+    API <-->|"SQLAlchemy async"| DB[("SQLite (data/risk_batches.db)")]
 ```
 
 ## Project Layout
 
-- `backend/` — FastAPI domain REST API, SQLAlchemy async models, deterministic seed data, and (Phase 3) MCP Host + Local LLM orchestrator.
-- `mcp_server/` — (Phase 2) FastMCP server exposing API-backed tools, native analytical tools, MCP resources, and MCP prompts.
-- `frontend/` — (Phase 4) React + Vite + TypeScript chat window and live MCP protocol trace inspector.
-- `docs/` — Deep-dive guides on [architecture](docs/architecture.md), [MCP concepts](docs/mcp-concepts.md), [end-to-end request lifecycle](docs/request-lifecycle.md), [supported queries](docs/supported-queries.md), and the [demo & validation guide](docs/demo-guide.md).
+- `agent_orchestrator/` — LangGraph workflow orchestrator, DeepAgents harness, domain `skills/*.md`, and local `knowledge.py` (sits between UI and MCP).
+- `backend/` — FastAPI Domain REST API, SQLAlchemy async models, deterministic seed data, and SSE chat gateway.
+- `mcp_server/` — FastMCP sidecar exposing 9 Tools, 3 Resources, and 2 Prompts over `stdio` or `streamable-http`.
+- `frontend/` — React + Vite + TypeScript chat window, Mermaid workflow renderer, HITL approval card, and Live MCP Inspector.
+- `docs/` — Deep-dive guides on [repo map](docs/repo-map.md), [agent architecture](docs/agent-architecture.md), [architecture](docs/architecture.md), [MCP concepts](docs/mcp-concepts.md), [request lifecycle](docs/request-lifecycle.md), [supported queries](docs/supported-queries.md), and [demo guide](docs/demo-guide.md).
 - `.antigravity/skills/` — Repo-local agent skills for adding MCP experiments and seeding new risk scenarios.
 - `tests/` — Pytest suite for API, seed data, and MCP behavior.
 

@@ -26,6 +26,8 @@ import type {
   ChatMessage,
   DailySummary,
   McpCapabilities,
+  OrchestratorMode,
+  PendingApproval,
   TraceEvent,
   TransportMode,
 } from "./types";
@@ -62,6 +64,9 @@ function TraceBadge({ type }: { type: TraceEvent["type"] }) {
     mcp_connect: "bg-sky-500/20 text-sky-300 border-sky-500/30",
     tools_list: "bg-indigo-500/20 text-indigo-300 border-indigo-500/30",
     resource_read: "bg-teal-500/20 text-teal-300 border-teal-500/30",
+    skill_loaded: "bg-violet-500/20 text-violet-300 border-violet-500/30",
+    knowledge_hit: "bg-lime-500/20 text-lime-300 border-lime-500/30",
+    graph_node: "bg-slate-600/30 text-slate-200 border-slate-500/40",
     llm_request: "bg-amber-500/20 text-amber-300 border-amber-500/30",
     llm_response: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
     mcp_tool_call: "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/30",
@@ -140,9 +145,11 @@ export default function App() {
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [transport, setTransport] = useState<TransportMode>("stdio");
+  const [mode, setMode] = useState<OrchestratorMode>("langgraph");
   const [model, setModel] = useState("qwen3:8b");
   const [attachedResources, setAttachedResources] = useState<string[]>(["risk://failure-codes"]);
   const [traces, setTraces] = useState<TraceEvent[]>([]);
+  const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
   const [rightTab, setRightTab] = useState<"trace" | "capabilities" | "data">("trace");
   const [capabilities, setCapabilities] = useState<McpCapabilities | null>(null);
   const [capError, setCapError] = useState<string | null>(null);
@@ -229,6 +236,91 @@ export default function App() {
     setIsStreaming(false);
   };
 
+  const consumeSseStream = async (response: Response) => {
+    if (!response.body) throw new Error("No response stream from server");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let currentEvent = "message";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop() ?? "";
+
+      for (const chunk of parts) {
+        const lines = chunk.split("\n");
+        let dataLine = "";
+        for (const line of lines) {
+          if (line.startsWith("event: ")) currentEvent = line.slice(7).trim();
+          if (line.startsWith("data: ")) dataLine = line.slice(6);
+        }
+        if (!dataLine) continue;
+        const payload = JSON.parse(dataLine);
+
+        if (currentEvent === "trace") {
+          setTraces((prev) => [
+            ...prev,
+            {
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+              type: payload.type,
+              duration_ms: payload.duration_ms ?? 0,
+              payload: payload.payload ?? {},
+            },
+          ]);
+        } else if (currentEvent === "approval_required") {
+          setPendingApproval(payload as PendingApproval);
+        } else if (currentEvent === "token") {
+          setMessages((prev) => [...prev, { role: "assistant", content: payload.content }]);
+        } else if (currentEvent === "error") {
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: `⚠️ **Error**: ${payload.message}` },
+          ]);
+        }
+      }
+    }
+  };
+
+  const handleApproval = async (approved: boolean) => {
+    if (!pendingApproval || isStreaming) return;
+    const req = pendingApproval;
+    setPendingApproval(null);
+    setIsStreaming(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      const response = await fetch("/api/v1/chat/approve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          thread_id: req.thread_id,
+          approved,
+          model,
+          transport,
+        }),
+      });
+      await consumeSseStream(response);
+      loadSummary();
+    } catch (err) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: `⚠️ **Approval Error**: ${err instanceof Error ? err.message : String(err)}`,
+        },
+      ]);
+    } finally {
+      abortRef.current = null;
+      setIsStreaming(false);
+    }
+  };
+
   const sendMessage = async (textOverride?: string) => {
     const content = (textOverride ?? input).trim();
     if (!content || isStreaming) return;
@@ -237,6 +329,7 @@ export default function App() {
     setMessages(nextMessages);
     if (!textOverride) setInput("");
     setIsStreaming(true);
+    setPendingApproval(null);
     setTraces([]);
     setRightTab("trace");
 
@@ -252,55 +345,11 @@ export default function App() {
           messages: nextMessages,
           model,
           transport,
+          mode,
           attach_resources: attachedResources,
         }),
       });
-
-      if (!response.body) throw new Error("No response stream from server");
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let currentEvent = "message";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        const parts = buffer.split("\n\n");
-        buffer = parts.pop() ?? "";
-
-        for (const chunk of parts) {
-          const lines = chunk.split("\n");
-          let dataLine = "";
-          for (const line of lines) {
-            if (line.startsWith("event: ")) currentEvent = line.slice(7).trim();
-            if (line.startsWith("data: ")) dataLine = line.slice(6);
-          }
-          if (!dataLine) continue;
-          const payload = JSON.parse(dataLine);
-
-          if (currentEvent === "trace") {
-            setTraces((prev) => [
-              ...prev,
-              {
-                id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                type: payload.type,
-                duration_ms: payload.duration_ms ?? 0,
-                payload: payload.payload ?? {},
-              },
-            ]);
-          } else if (currentEvent === "token") {
-            setMessages((prev) => [...prev, { role: "assistant", content: payload.content }]);
-          } else if (currentEvent === "error") {
-            setMessages((prev) => [
-              ...prev,
-              { role: "assistant", content: `⚠️ **Error**: ${payload.message}` },
-            ]);
-          }
-        }
-      }
+      await consumeSseStream(response);
       loadSummary();
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
@@ -337,6 +386,30 @@ export default function App() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
+          {/* Orchestrator Mode Switcher */}
+          <div className="flex items-center gap-1 bg-slate-900 border border-slate-700 rounded-lg p-1">
+            <span className="px-2 text-slate-400">Agent:</span>
+            {(
+              [
+                { id: "langgraph", label: "LangGraph" },
+                { id: "deepagent", label: "DeepAgent" },
+                { id: "raw", label: "Raw Host" },
+              ] as { id: OrchestratorMode; label: string }[]
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                onClick={() => setMode(opt.id)}
+                className={`px-2 py-1 rounded-md font-medium transition ${
+                  mode === opt.id
+                    ? "bg-violet-600 text-white"
+                    : "text-slate-300 hover:bg-slate-800"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           {/* Transport Toggle */}
           <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-700 rounded-lg p-1">
             <span className="px-2 text-slate-400">Transport:</span>
@@ -444,6 +517,34 @@ export default function App() {
                 )}
               </div>
             ))}
+
+            {pendingApproval && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-3">
+                <div className="text-xs font-semibold text-amber-300 uppercase tracking-wider">
+                  Human-in-the-Loop Approval Required (LangGraph Interrupt)
+                </div>
+                <p className="text-sm text-slate-200">{pendingApproval.message}</p>
+                <pre className="text-xs font-mono bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-slate-300 overflow-x-auto">
+                  {JSON.stringify(pendingApproval.tool_calls, null, 2)}
+                </pre>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleApproval(true)}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-medium text-white"
+                  >
+                    Approve & Execute
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleApproval(false)}
+                    className="px-3 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-xs font-medium text-white"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            )}
 
             {isStreaming && (
               <div className="flex items-center gap-2 text-xs text-indigo-300 animate-pulse">

@@ -1,4 +1,11 @@
 export type TransportMode = "stdio" | "streamable-http";
+export type OrchestratorMode = "raw" | "langgraph" | "deepagent";
+
+export interface PendingApproval {
+  thread_id: string;
+  message: string;
+  tool_calls: { name: string; args: Record<string, unknown> }[];
+}
 
 export interface ChatMessage {
   role: "user" | "assistant";
@@ -11,6 +18,9 @@ export interface TraceEvent {
     | "mcp_connect"
     | "tools_list"
     | "resource_read"
+    | "skill_loaded"
+    | "knowledge_hit"
+    | "graph_node"
     | "llm_request"
     | "llm_response"
     | "mcp_tool_call"
