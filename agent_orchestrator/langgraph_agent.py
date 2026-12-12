@@ -122,14 +122,18 @@ def build_mcp_client_config(transport: str = "stdio") -> dict[str, Any]:
             "cwd": str(REPO_ROOT),
         }
     )
+    infra_cfg: dict[str, Any] = {
+        "transport": "stdio",
+        "command": sys.executable,
+        "args": ["-m", "mcp_server.infra_ops_server", "--transport", "stdio"],
+        "cwd": str(REPO_ROOT),
+    }
+    if os.getenv("INFRA_OPS_STATE_PATH"):
+        infra_cfg["env"] = dict(os.environ)
+
     return {
         "risk-batch-mcp": risk_cfg,
-        "infra-ops-mcp": {
-            "transport": "stdio",
-            "command": sys.executable,
-            "args": ["-m", "mcp_server.infra_ops_server", "--transport", "stdio"],
-            "cwd": str(REPO_ROOT),
-        },
+        "infra-ops-mcp": infra_cfg,
         "market-data-mcp": {
             "transport": "stdio",
             "command": sys.executable,
