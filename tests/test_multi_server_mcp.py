@@ -104,11 +104,14 @@ async def test_market_data_mcp_tools():
         assert by_err["INVALID_COUNTERPARTY"]["auto_recoverable"] is False
 
 
-def test_multi_server_config_and_skill_routing(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setenv("INFRA_OPS_STATE_PATH", "/tmp/custom_infra_state.json")
+def test_multi_server_config_and_skill_routing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("INFRA_OPS_STATE_PATH", "custom_infra_state.json")
     cfg = build_mcp_client_config("stdio")
     assert set(cfg.keys()) == {"risk-batch-mcp", "infra-ops-mcp", "market-data-mcp"}
-    assert cfg["infra-ops-mcp"]["env"]["INFRA_OPS_STATE_PATH"] == "/tmp/custom_infra_state.json"
+    assert cfg["infra-ops-mcp"]["env"]["INFRA_OPS_STATE_PATH"] == str(
+        (tmp_path / "custom_infra_state.json").resolve()
+    )
     assert (
         select_skill_name("Diagnose stuck CCAR, check upstream grid locks and market data feeds, and remediate")
         == "cross-system-remediation"

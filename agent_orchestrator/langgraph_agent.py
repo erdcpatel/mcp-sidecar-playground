@@ -128,8 +128,11 @@ def build_mcp_client_config(transport: str = "stdio") -> dict[str, Any]:
         "args": ["-m", "mcp_server.infra_ops_server", "--transport", "stdio"],
         "cwd": str(REPO_ROOT),
     }
-    if os.getenv("INFRA_OPS_STATE_PATH"):
-        infra_cfg["env"] = dict(os.environ)
+    state_path = os.getenv("INFRA_OPS_STATE_PATH")
+    if state_path:
+        env = dict(os.environ)
+        env["INFRA_OPS_STATE_PATH"] = str(Path(state_path).expanduser().resolve())
+        infra_cfg["env"] = env
 
     return {
         "risk-batch-mcp": risk_cfg,
