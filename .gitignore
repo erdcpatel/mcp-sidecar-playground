@@ -6,6 +6,8 @@ __pycache__/
 .DS_Store
 data/*.db
 data/*.db-journal
+data/*.json
+data/*.lock
 .env
 frontend/node_modules/
 frontend/dist/

@@ -44,7 +44,7 @@ Every folder and file in `mcp-sidecar-playground` has one clear responsibility. 
 | File | Role |
 | :--- | :--- |
 | `mcp_server/server.py` | Primary `risk-batch-mcp` server exposing 9 Tools (including `get_batch_workflow_diagram`), 3 Resources, and 2 Prompts. |
-| `mcp_server/infra_ops_server.py` | Companion `infra-ops-mcp` server exposing distributed lock inspection/release (`check_grid_lock`, `release_grid_lock`) and incident ticketing (`create_incident_ticket`). |
+| `mcp_server/infra_ops_server.py` | Companion `infra-ops-mcp` server exposing distributed lock inspection/release (`check_grid_lock`, `release_grid_lock`) and incident ticketing (`create_incident_ticket`), persisted to `data/infra_ops_state.json` (reset by `seed_db.py`). |
 | `mcp_server/market_data_server.py` | Companion `market-data-mcp` server exposing upstream feed health (`check_market_data_feed`, `list_all_feed_statuses`). |
 | `mcp_server/verify_mcp.py` | Standalone CLI script to inspect and test `risk-batch-mcp` over `stdio` without an LLM. |
 

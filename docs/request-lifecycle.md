@@ -12,9 +12,9 @@ The local LLM (`qwen3:8b`) **never** touches SQLite, SQL, or FastAPI URLs direct
 
 | Component | Code Location | Responsibility |
 | :--- | :--- | :--- |
-| **React UI (Client)** | `frontend/src/App.tsx` | Sends chat messages, agent mode (`langgraph`, `deepagent`, `raw`), and transport (`stdio`, `streamable-http`) to `/api/v1/chat/stream`; renders markdown, Mermaid SVGs, HITL approval cards, and **Live Trace**. |
-| **FastAPI Chat Gateway** | `backend/app/routers/chat.py` | Routes `/api/v1/chat/stream` to the selected orchestrator and `/api/v1/chat/approve` to resume paused LangGraph interrupts. |
-| **Agent Orchestrator** | `agent_orchestrator/langgraph_agent.py`, `skills/*.md`, `knowledge.py` | Runs the `StateGraph`: loads the matching SOP Skill, retrieves local Knowledge, binds MCP tools via `langchain-mcp-adapters`, and enforces the `approval_gate` (`interrupt()`) before mutating tools. |
+| **React UI (Client)** | `frontend/src/App.tsx` | Sends chat messages, `thread_id` (multi-turn memory), attached MCP resource URIs, agent mode (`langgraph`, `deepagent`, `raw`), and transport (`stdio`, `streamable-http`) to `/api/v1/chat/stream`; renders markdown, Mermaid SVGs, HITL approval cards, and **Live Trace**. |
+| **FastAPI Chat Gateway** | `backend/app/routers/chat.py` | Routes `/api/v1/chat/stream` (including `attach_resources` and `thread_id`) to the selected orchestrator and `/api/v1/chat/approve` to resume paused LangGraph interrupts. |
+| **Agent Orchestrator** | `agent_orchestrator/langgraph_agent.py`, `skills/*.md`, `knowledge.py` | Runs the `StateGraph`: reads attached MCP resources (`resource_read`), loads the matching SOP Skill, retrieves local Knowledge, binds MCP tools via `langchain-mcp-adapters`, preserves multi-turn state via `MemorySaver`, and enforces the `approval_gate` (`interrupt()`) before mutating tools. |
 | **Ollama (`qwen3:8b`)** | Local `:11434/v1` | Decides *which* MCP tool(s) to call and with *what* arguments (Turn 1), then synthesizes the returned JSON into a structured answer (Turn 2). |
 | **FastMCP Sidecars** | `mcp_server/server.py`, `infra_ops_server.py`, `market_data_server.py` | **3 MCP servers** exposing **14 Tools**, 3 Resources, and 2 Prompts over `stdio` or `streamable-http`. |
 | **FastAPI Domain API + SQLite** | `backend/app/routers/batches.py`, `data/risk_batches.db` | Queries `BatchRun` and `BatchStep` tables and computes raw Day-over-Day deltas. |
