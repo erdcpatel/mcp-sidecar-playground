@@ -70,6 +70,28 @@ async def test_infra_ops_mcp_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         assert lock_reset["is_orphaned"] is True
 
 
+def test_infra_ops_concurrent_mutations_preserve_all_updates(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    from mcp_server.infra_ops_server import create_incident_ticket, release_grid_lock
+
+    state_file = tmp_path / "concurrent_state.json"
+    monkeypatch.setenv("INFRA_OPS_STATE_PATH", str(state_file))
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futures = [
+            pool.submit(release_grid_lock, "risk-grid-04", "Concurrent test"),
+            *[pool.submit(create_incident_ticket, f"Ticket {i}", "SEV2", "") for i in range(5)],
+        ]
+        results = [f.result() for f in futures]
+
+    ticket_ids = [r["ticket_id"] for r in results[1:]]
+    assert len(set(ticket_ids)) == 5
+    saved = json.loads(state_file.read_text(encoding="utf-8"))
+    assert saved["locks"]["risk-grid-04"]["status"] == "FREE"
+    assert len(saved["tickets"]) == 5
+
+
 @pytest.mark.anyio
 async def test_market_data_mcp_tools():
     async with Client(market_mcp) as client:

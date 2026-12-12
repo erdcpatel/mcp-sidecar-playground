@@ -2,9 +2,16 @@ import argparse
 import copy
 import json
 import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows fallback
+    fcntl = None  # type: ignore[assignment]
 
 from fastmcp import FastMCP
 
@@ -71,11 +78,28 @@ def _save_state(state: dict[str, Any], path: Optional[Path] = None) -> None:
     os.replace(tmp_path, target)
 
 
+@contextmanager
+def _state_lock(path: Optional[Path] = None) -> Iterator[None]:
+    """Serialize read-modify-write mutations across concurrent stdio subprocesses."""
+    target = path or get_state_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = target.with_suffix(f"{target.suffix}.lock")
+    with lock_path.open("a+", encoding="utf-8") as lock_file:
+        if fcntl is not None:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            if fcntl is not None:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
 def reset_infra_ops_state(path: Optional[Path] = None) -> dict[str, Any]:
     """Reset persisted grid locks and incident tickets back to default seeded demo state."""
-    state = _default_state()
-    _save_state(state, path)
-    return state
+    with _state_lock(path):
+        state = _default_state()
+        _save_state(state, path)
+        return state
 
 
 @mcp.tool()
@@ -91,16 +115,17 @@ def check_grid_lock(lock_id: str = "risk-grid-04") -> dict[str, Any]:
 @mcp.tool()
 def release_grid_lock(lock_id: str = "risk-grid-04", reason: str = "Orphaned lock cleanup") -> dict[str, Any]:
     """Release a stuck/orphaned distributed grid worker lock so blocked aggregation jobs can resume."""
-    state = _load_state()
-    lock = state["locks"].get(lock_id)
-    if not lock:
-        return {"lock_id": lock_id, "released": False, "message": f"No lock found for {lock_id}"}
-    prev_holder = lock["holder_job"]
-    lock["status"] = "FREE"
-    lock["holder_job"] = None
-    lock["heartbeat_age_sec"] = 0
-    lock["is_orphaned"] = False
-    _save_state(state)
+    with _state_lock():
+        state = _load_state()
+        lock = state["locks"].get(lock_id)
+        if not lock:
+            return {"lock_id": lock_id, "released": False, "message": f"No lock found for {lock_id}"}
+        prev_holder = lock["holder_job"]
+        lock["status"] = "FREE"
+        lock["holder_job"] = None
+        lock["heartbeat_age_sec"] = 0
+        lock["is_orphaned"] = False
+        _save_state(state)
     return {
         "lock_id": lock_id,
         "released": True,
@@ -113,19 +138,20 @@ def release_grid_lock(lock_id: str = "risk-grid-04", reason: str = "Orphaned loc
 @mcp.tool()
 def create_incident_ticket(title: str, severity: str = "SEV2", summary: str = "") -> dict[str, Any]:
     """Create an audit incident ticket (mock Jira/ServiceNow) documenting root cause and remediation."""
-    state = _load_state()
-    tickets: list[dict[str, Any]] = state["tickets"]
-    ticket_id = f"INC-{4090 + len(tickets) + 1}"
-    ticket = {
-        "ticket_id": ticket_id,
-        "title": title,
-        "severity": severity,
-        "summary": summary,
-        "status": "OPEN",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
-    tickets.append(ticket)
-    _save_state(state)
+    with _state_lock():
+        state = _load_state()
+        tickets: list[dict[str, Any]] = state["tickets"]
+        ticket_id = f"INC-{4090 + len(tickets) + 1}"
+        ticket = {
+            "ticket_id": ticket_id,
+            "title": title,
+            "severity": severity,
+            "summary": summary,
+            "status": "OPEN",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        tickets.append(ticket)
+        _save_state(state)
     return ticket
 
 
