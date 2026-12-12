@@ -1,21 +1,36 @@
 import json
+from pathlib import Path
 
 import pytest
 from fastmcp import Client
 
 from agent_orchestrator.langgraph_agent import build_mcp_client_config, select_skill_name
-from mcp_server.infra_ops_server import mcp as infra_mcp
+from mcp_server.infra_ops_server import mcp as infra_mcp, reset_infra_ops_state
 from mcp_server.market_data_server import mcp as market_mcp
 
 
 @pytest.mark.anyio
-async def test_infra_ops_mcp_tools():
+async def test_infra_ops_mcp_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    state_file = tmp_path / "infra_ops_state.json"
+    monkeypatch.setenv("INFRA_OPS_STATE_PATH", str(state_file))
+
     async with Client(infra_mcp) as client:
         tools = {t.name for t in await client.list_tools()}
         assert {"check_grid_lock", "release_grid_lock", "create_incident_ticket"}.issubset(tools)
 
         lock = json.loads((await client.call_tool("check_grid_lock", {"lock_id": "risk-grid-04"})).content[0].text)
         assert lock["is_orphaned"] is True
+        assert lock["status"] == "LOCKED"
+
+        released = json.loads(
+            (
+                await client.call_tool(
+                    "release_grid_lock",
+                    {"lock_id": "risk-grid-04", "reason": "Test cleanup"},
+                )
+            ).content[0].text
+        )
+        assert released["released"] is True
 
         ticket = json.loads(
             (
@@ -23,10 +38,36 @@ async def test_infra_ops_mcp_tools():
                     "create_incident_ticket",
                     {"title": "Orphaned lock on risk-grid-04", "severity": "SEV2", "summary": "Test"},
                 )
-            ).content[0]
-            .text
+            ).content[0].text
         )
-        assert ticket["ticket_id"].startswith("INC-")
+        assert ticket["ticket_id"] == "INC-4091"
+
+    # Separate session should observe persisted lock release & ticket counter
+    async with Client(infra_mcp) as client2:
+        lock_after = json.loads(
+            (await client2.call_tool("check_grid_lock", {"lock_id": "risk-grid-04"})).content[0].text
+        )
+        assert lock_after["status"] == "FREE"
+        assert lock_after["is_orphaned"] is False
+
+        ticket2 = json.loads(
+            (
+                await client2.call_tool(
+                    "create_incident_ticket",
+                    {"title": "Follow-up ticket", "severity": "SEV3", "summary": "Persisted counter"},
+                )
+            ).content[0].text
+        )
+        assert ticket2["ticket_id"] == "INC-4092"
+
+    # Reset restores default seeded demo state
+    reset_infra_ops_state(state_file)
+    async with Client(infra_mcp) as client3:
+        lock_reset = json.loads(
+            (await client3.call_tool("check_grid_lock", {"lock_id": "risk-grid-04"})).content[0].text
+        )
+        assert lock_reset["status"] == "LOCKED"
+        assert lock_reset["is_orphaned"] is True
 
 
 @pytest.mark.anyio

@@ -3,7 +3,7 @@ import os
 import sys
 import time
 import uuid
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from pathlib import Path
 from typing import Annotated, Any, Literal, Optional, TypedDict
 
@@ -16,6 +16,7 @@ from langgraph.graph.message import add_messages
 from langgraph.types import Command, interrupt
 
 from agent_orchestrator.knowledge import retrieve_knowledge
+from backend.app.host.mcp_host import open_mcp_session
 
 LLM_BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:11434/v1")
 LLM_API_KEY = os.getenv("LLM_API_KEY", "ollama")
@@ -35,6 +36,7 @@ class AgentState(TypedDict):
     skill_name: str
     skill_text: str
     knowledge_hits: list[dict[str, str]]
+    attached_resources: list[dict[str, str]]
     approval_decision: Optional[bool]
 
 
@@ -44,6 +46,48 @@ def _now_ms() -> int:
 
 def _sse(event_type: str, data: dict[str, Any]) -> str:
     return f"event: {event_type}\ndata: {json.dumps(data)}\n\n"
+
+
+def _dicts_to_lc_messages(messages: list[dict[str, Any]]) -> list[BaseMessage]:
+    """Convert chat message dicts into LangChain HumanMessage/AIMessage objects."""
+    converted: list[BaseMessage] = []
+    for m in messages:
+        role = m.get("role", "user")
+        content = str(m.get("content", ""))
+        if role == "assistant":
+            converted.append(AIMessage(content=content))
+        elif role == "user":
+            converted.append(HumanMessage(content=content))
+    return converted
+
+
+async def load_attached_resources(
+    attach_resources: Optional[list[str]],
+    transport: str = "stdio",
+    resource_reader: Optional[Callable[[str, str], Awaitable[dict[str, Any]]]] = None,
+) -> list[dict[str, Any]]:
+    """Read requested MCP resources in a single session (or via injectable reader) with per-URI timings."""
+    uris = [u for u in (attach_resources or []) if u]
+    if not uris:
+        return []
+
+    loaded: list[dict[str, Any]] = []
+    if resource_reader is not None:
+        for uri in uris:
+            t_res = _now_ms()
+            res = await resource_reader(uri, transport)
+            text = str(res.get("content", "")) if isinstance(res, dict) else str(res)
+            loaded.append({"uri": uri, "content": text, "duration_ms": _now_ms() - t_res})
+        return loaded
+
+    async with open_mcp_session(transport) as session:
+        for uri in uris:
+            t_res = _now_ms()
+            res = await session.read_resource(uri)
+            contents = getattr(res, "contents", res)
+            text = "\n".join(getattr(c, "text", str(c)) for c in contents)
+            loaded.append({"uri": uri, "content": text, "duration_ms": _now_ms() - t_res})
+    return loaded
 
 
 def select_skill_name(query: str) -> str:
@@ -95,8 +139,12 @@ def build_mcp_client_config(transport: str = "stdio") -> dict[str, Any]:
     }
 
 
-def _build_langgraph(model_with_tools: Any, tools_by_name: dict[str, Any]):
-    """Compile the stateful LangGraph workflow with Skill/Knowledge injection & HITL approval gate."""
+def _build_langgraph(
+    model_with_tools: Any,
+    tools_by_name: dict[str, Any],
+    checkpointer: Any = None,
+):
+    """Compile the stateful LangGraph workflow with Skill/Knowledge/Resource injection & HITL approval gate."""
 
     async def prepare_context(state: AgentState) -> dict[str, Any]:
         last_user = next((m.content for m in reversed(state["messages"]) if isinstance(m, HumanMessage)), "")
@@ -113,6 +161,10 @@ def _build_langgraph(model_with_tools: Any, tools_by_name: dict[str, Any]):
 
     async def agent_node(state: AgentState) -> dict[str, Any]:
         kb_block = "\n".join(f"- **{k['title']}**: {k['content']}" for k in state.get("knowledge_hits", []))
+        res_blocks = "\n\n".join(
+            f"--- Attached MCP Resource ({r['uri']}) ---\n{r['content']}"
+            for r in state.get("attached_resources", [])
+        )
         system_text = (
             "You are an expert Quantitative Risk Operations Analyst orchestrated by LangGraph.\n"
             "- Always use the provided MCP tools to query real batch runs, sub-steps, DoD diffs, and trades.\n"
@@ -122,6 +174,8 @@ def _build_langgraph(model_with_tools: Any, tools_by_name: dict[str, Any]):
             f"--- Active Skill ({state.get('skill_name', '')}) ---\n{state.get('skill_text', '')}\n\n"
             f"--- Retrieved Local Knowledge ---\n{kb_block or 'None'}\n"
         )
+        if res_blocks:
+            system_text += f"\n{res_blocks}\n"
         response = await model_with_tools.ainvoke([SystemMessage(content=system_text), *state["messages"]])
         return {"messages": [response]}
 
@@ -170,12 +224,26 @@ def _build_langgraph(model_with_tools: Any, tools_by_name: dict[str, Any]):
             tool = tools_by_name.get(tc["name"])
             if tool is None:
                 results.append(
-                    ToolMessage(tool_call_id=tc["id"], name=tc["name"], content=f"Unknown tool: {tc['name']}")
+                    ToolMessage(
+                        tool_call_id=tc["id"],
+                        name=tc["name"],
+                        content=f"Unknown tool: {tc['name']}",
+                        additional_kwargs={"duration_ms": 0},
+                    )
                 )
                 continue
+            t_tool = _now_ms()
             out = await tool.ainvoke(tc["args"])
+            tool_ms = _now_ms() - t_tool
             content = out if isinstance(out, str) else json.dumps(out, default=str)
-            results.append(ToolMessage(tool_call_id=tc["id"], name=tc["name"], content=content))
+            results.append(
+                ToolMessage(
+                    tool_call_id=tc["id"],
+                    name=tc["name"],
+                    content=content,
+                    additional_kwargs={"duration_ms": tool_ms},
+                )
+            )
         return {"messages": results}
 
     builder = StateGraph(AgentState)
@@ -192,7 +260,7 @@ def _build_langgraph(model_with_tools: Any, tools_by_name: dict[str, Any]):
     builder.add_edge("tool_node", "agent_node")
     builder.add_edge("reject_node", "agent_node")
 
-    return builder.compile(checkpointer=_CHECKPOINTER)
+    return builder.compile(checkpointer=checkpointer or _CHECKPOINTER)
 
 
 async def _stream_graph_execution(
@@ -204,8 +272,11 @@ async def _stream_graph_execution(
     tool_call_count = 0
     turns = 0
     final_text = ""
+    tid = config["configurable"]["thread_id"]
+    t_step = _now_ms()
 
     async for chunk in graph.astream(graph_input, config=config, stream_mode="updates"):
+        node_ms = _now_ms() - t_step
         for node_name, update in chunk.items():
             if node_name == "__interrupt__":
                 intr_val = update[0].value if update else {}
@@ -213,14 +284,14 @@ async def _stream_graph_execution(
                     "trace",
                     {
                         "type": "graph_node",
-                        "duration_ms": 0,
+                        "duration_ms": node_ms,
                         "payload": {"node": "approval_gate", "status": "interrupted"},
                     },
                 )
                 yield _sse(
                     "approval_required",
                     {
-                        "thread_id": config["configurable"]["thread_id"],
+                        "thread_id": tid,
                         "message": intr_val.get("message", "Approval required"),
                         "tool_calls": intr_val.get("tool_calls", []),
                     },
@@ -231,7 +302,7 @@ async def _stream_graph_execution(
                 "trace",
                 {
                     "type": "graph_node",
-                    "duration_ms": 0,
+                    "duration_ms": node_ms,
                     "payload": {"node": node_name},
                 },
             )
@@ -241,7 +312,7 @@ async def _stream_graph_execution(
                     "trace",
                     {
                         "type": "skill_loaded",
-                        "duration_ms": 1,
+                        "duration_ms": node_ms,
                         "payload": {"skill": update.get("skill_name")},
                     },
                 )
@@ -250,7 +321,7 @@ async def _stream_graph_execution(
                         "trace",
                         {
                             "type": "knowledge_hit",
-                            "duration_ms": 1,
+                            "duration_ms": node_ms,
                             "payload": {"entries": [k["title"] for k in update["knowledge_hits"]]},
                         },
                     )
@@ -266,7 +337,7 @@ async def _stream_graph_execution(
                             "trace",
                             {
                                 "type": "mcp_tool_call",
-                                "duration_ms": 0,
+                                "duration_ms": node_ms,
                                 "payload": {"turn": turns, "tool": tc["name"], "arguments": tc["args"]},
                             },
                         )
@@ -276,28 +347,30 @@ async def _stream_graph_execution(
                         "trace",
                         {
                             "type": "llm_response",
-                            "duration_ms": 0,
+                            "duration_ms": node_ms,
                             "payload": {"turn": turns, "model": model, "chars": len(final_text)},
                         },
                     )
 
             elif node_name == "tool_node":
                 for tm in update.get("messages", []):
+                    tm_ms = int(getattr(tm, "additional_kwargs", {}).get("duration_ms", node_ms))
                     yield _sse(
                         "trace",
                         {
                             "type": "mcp_tool_result",
-                            "duration_ms": 0,
+                            "duration_ms": tm_ms,
                             "payload": {
                                 "tool": getattr(tm, "name", "mcp_tool"),
                                 "preview": str(tm.content)[:4000],
                             },
                         },
                     )
+        t_step = _now_ms()
 
     if final_text:
         yield _sse("token", {"content": final_text})
-    yield _sse("done", {"total_turns": turns, "total_tool_calls": tool_call_count})
+    yield _sse("done", {"thread_id": tid, "total_turns": turns, "total_tool_calls": tool_call_count})
 
 
 async def stream_langgraph_chat(
@@ -305,18 +378,27 @@ async def stream_langgraph_chat(
     model: str = DEFAULT_LLM_MODEL,
     transport: str = "stdio",
     thread_id: Optional[str] = None,
+    attach_resources: Optional[list[str]] = None,
+    llm: Optional[Any] = None,
+    mcp_tools: Optional[list[Any]] = None,
+    resource_reader: Optional[Callable[[str, str], Awaitable[dict[str, Any]]]] = None,
+    checkpointer: Optional[Any] = None,
 ) -> AsyncGenerator[str, None]:
     """Run a user query through the LangGraph + Skills + Knowledge + MCP orchestrator."""
     tid = thread_id or str(uuid.uuid4())
     try:
         t0 = _now_ms()
-        client = MultiServerMCPClient(build_mcp_client_config(transport))
-        mcp_tools = await client.get_tools()
+        if mcp_tools is None:
+            client = MultiServerMCPClient(build_mcp_client_config(transport))
+            tools = await client.get_tools()
+        else:
+            tools = mcp_tools
+        connect_ms = _now_ms() - t0
         yield _sse(
             "trace",
             {
                 "type": "mcp_connect",
-                "duration_ms": _now_ms() - t0,
+                "duration_ms": connect_ms,
                 "payload": {"transport": transport, "orchestrator": "langgraph", "thread_id": tid},
             },
         )
@@ -324,25 +406,47 @@ async def stream_langgraph_chat(
             "trace",
             {
                 "type": "tools_list",
-                "duration_ms": 1,
-                "payload": {"tool_count": len(mcp_tools), "tools": [t.name for t in mcp_tools]},
+                "duration_ms": connect_ms,
+                "payload": {"tool_count": len(tools), "tools": [t.name for t in tools]},
             },
         )
 
-        llm = ChatOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY, model=model, temperature=0.1)
-        model_with_tools = llm.bind_tools(mcp_tools)
-        tools_by_name = {t.name: t for t in mcp_tools}
-        graph = _build_langgraph(model_with_tools, tools_by_name)
+        loaded_resources = await load_attached_resources(
+            attach_resources=attach_resources,
+            transport=transport,
+            resource_reader=resource_reader,
+        )
+        for r in loaded_resources:
+            yield _sse(
+                "trace",
+                {
+                    "type": "resource_read",
+                    "duration_ms": r["duration_ms"],
+                    "payload": {"uri": r["uri"], "chars": len(r["content"])},
+                },
+            )
 
-        last_user = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+        chat_llm = llm or ChatOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY, model=model, temperature=0.1)
+        model_with_tools = chat_llm.bind_tools(tools)
+        tools_by_name = {t.name: t for t in tools}
+        graph = _build_langgraph(model_with_tools, tools_by_name, checkpointer=checkpointer)
+
         config = {"configurable": {"thread_id": tid}}
+        existing_state = graph.get_state(config)
+        existing_msgs = (existing_state.values or {}).get("messages", []) if existing_state else []
 
-        async for ev in _stream_graph_execution(
-            graph,
-            {"messages": [HumanMessage(content=last_user)]},
-            config,
-            model,
-        ):
+        if existing_msgs:
+            last_user = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+            input_messages: list[BaseMessage] = [HumanMessage(content=last_user)]
+        else:
+            input_messages = _dicts_to_lc_messages(messages)
+
+        graph_input: dict[str, Any] = {
+            "messages": input_messages,
+            "attached_resources": [{"uri": r["uri"], "content": r["content"]} for r in loaded_resources],
+        }
+
+        async for ev in _stream_graph_execution(graph, graph_input, config, model):
             yield ev
 
     except BaseException as exc:
@@ -357,13 +461,19 @@ async def resume_langgraph_approval(
     approved: bool,
     model: str = DEFAULT_LLM_MODEL,
     transport: str = "stdio",
+    llm: Optional[Any] = None,
+    mcp_tools: Optional[list[Any]] = None,
+    checkpointer: Optional[Any] = None,
 ) -> AsyncGenerator[str, None]:
     """Resume a paused LangGraph execution after the analyst approves or rejects a mutating tool."""
     try:
-        client = MultiServerMCPClient(build_mcp_client_config(transport))
-        mcp_tools = await client.get_tools()
-        llm = ChatOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY, model=model, temperature=0.1)
-        graph = _build_langgraph(llm.bind_tools(mcp_tools), {t.name: t for t in mcp_tools})
+        if mcp_tools is None:
+            client = MultiServerMCPClient(build_mcp_client_config(transport))
+            tools = await client.get_tools()
+        else:
+            tools = mcp_tools
+        chat_llm = llm or ChatOpenAI(base_url=LLM_BASE_URL, api_key=LLM_API_KEY, model=model, temperature=0.1)
+        graph = _build_langgraph(chat_llm.bind_tools(tools), {t.name: t for t in tools}, checkpointer=checkpointer)
         config = {"configurable": {"thread_id": thread_id}}
 
         async for ev in _stream_graph_execution(

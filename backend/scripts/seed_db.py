@@ -614,5 +614,8 @@ async def seed_database(database_url: str | None = None) -> dict[str, int]:
 
 
 if __name__ == "__main__":
+    from mcp_server.infra_ops_server import reset_infra_ops_state
+
     counts = asyncio.run(seed_database())
-    print(f"Seeded database successfully: {counts}")
+    reset_infra_ops_state()
+    print(f"Seeded database and reset infra-ops state successfully: {counts}")
