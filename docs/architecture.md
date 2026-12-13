@@ -1,6 +1,14 @@
 # Architecture Deep Dive
 
-## 1. System Architecture (4-Layer Separation)
+## 1. Interactive Architecture Explorer (Click Nodes & Trace Flows)
+
+Explore every component, click any node to inspect its **role, capabilities, and GitHub source files**, or switch between **LangGraph DoD**, **3-Server Self-Healing + HITL**, and **Raw Host** flows:
+
+<p><a href="/mcp-sidecar-playground/architecture-explorer.html" target="_blank" rel="noopener"><strong>Open Fullscreen Interactive Explorer ↗</strong></a></p>
+
+<iframe src="/mcp-sidecar-playground/architecture-explorer.html" title="Interactive Architecture Explorer" style="width:100%;height:620px;border:1px solid #334155;border-radius:12px;background:#020617;"></iframe>
+
+## 2. System Architecture Diagram (Static Reference)
 
 ```mermaid
 flowchart TB
@@ -44,7 +52,7 @@ flowchart TB
     Domain <-->|"SQLAlchemy async"| DB
 ```
 
-## 2. Core Components
+## 3. Core Components
 
 | Component | Role | Port / Transport |
 | :--- | :--- | :--- |
@@ -55,14 +63,14 @@ flowchart TB
 | **Ollama (`qwen3:8b`)** | 100% local LLM reasoning & tool-call selection | `:11434/v1` |
 | **SQLite** (`data/risk_batches.db`) | Persistent relational store for 30 business days of risk batch runs (`123` runs, `4,913` trade rows) | Local file |
 
-## 3. Why Separate Domain API, FastMCP, and Agent Orchestrator?
+## 4. Why Separate Domain API, FastMCP, and Agent Orchestrator?
 
 1. **FastAPI Domain API** owns the database, business validation, and REST contracts (`/api/v1/...`). It knows nothing about LLMs, prompts, or agents.
 2. **FastMCP** acts as an **AI-friendly capability sidecar**:
    - Wraps FastAPI endpoints (e.g., `list_batch_runs`) and adds MCP-native analytics (`compare_batch_dod`, `diagnose_stuck_or_failed_batches`, `get_batch_workflow_diagram`, `risk://failure-codes`, and prompts).
 3. **The Agent Orchestrator** sits between the UI and MCP. Swapping `LangGraph`, `DeepAgents`, or `Raw Host` changes *how* the agent plans, loads skills, and asks for human approval—without touching FastAPI or FastMCP.
 
-## 4. Data Model & Versioning
+## 5. Data Model & Versioning
 
 ```mermaid
 erDiagram
