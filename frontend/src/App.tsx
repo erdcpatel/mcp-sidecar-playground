@@ -149,6 +149,7 @@ export default function App() {
   const [model, setModel] = useState("qwen3:8b");
   const [attachedResources, setAttachedResources] = useState<string[]>(["risk://failure-codes"]);
   const [traces, setTraces] = useState<TraceEvent[]>([]);
+  const [threadId, setThreadId] = useState<string | null>(null);
   const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
   const [rightTab, setRightTab] = useState<"trace" | "capabilities" | "data">("trace");
   const [capabilities, setCapabilities] = useState<McpCapabilities | null>(null);
@@ -262,6 +263,9 @@ export default function App() {
         const payload = JSON.parse(dataLine);
 
         if (currentEvent === "trace") {
+          if (payload.type === "mcp_connect" && typeof payload.payload?.thread_id === "string") {
+            setThreadId(payload.payload.thread_id);
+          }
           setTraces((prev) => [
             ...prev,
             {
@@ -272,9 +276,16 @@ export default function App() {
             },
           ]);
         } else if (currentEvent === "approval_required") {
+          if (typeof payload.thread_id === "string") {
+            setThreadId(payload.thread_id);
+          }
           setPendingApproval(payload as PendingApproval);
         } else if (currentEvent === "token") {
           setMessages((prev) => [...prev, { role: "assistant", content: payload.content }]);
+        } else if (currentEvent === "done") {
+          if (typeof payload.thread_id === "string") {
+            setThreadId(payload.thread_id);
+          }
         } else if (currentEvent === "error") {
           setMessages((prev) => [
             ...prev,
@@ -346,6 +357,7 @@ export default function App() {
           model,
           transport,
           mode,
+          thread_id: threadId,
           attach_resources: attachedResources,
         }),
       });
@@ -398,7 +410,11 @@ export default function App() {
             ).map((opt) => (
               <button
                 key={opt.id}
-                onClick={() => setMode(opt.id)}
+                onClick={() => {
+                  setMode(opt.id);
+                  setThreadId(null);
+                  setPendingApproval(null);
+                }}
                 className={`px-2 py-1 rounded-md font-medium transition ${
                   mode === opt.id
                     ? "bg-violet-600 text-white"
@@ -575,6 +591,8 @@ export default function App() {
                 onClick={() => {
                   setMessages([]);
                   setTraces([]);
+                  setThreadId(null);
+                  setPendingApproval(null);
                 }}
                 title="Clear chat"
                 className="p-2.5 rounded-xl border border-slate-700 text-slate-400 hover:text-slate-200 hover:bg-slate-800"
