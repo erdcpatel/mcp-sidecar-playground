@@ -100,12 +100,14 @@ async def chat_stream(payload: ChatStreamRequest):
             model=payload.model,
             transport=payload.transport,
             thread_id=payload.thread_id,
+            attach_resources=payload.attach_resources,
         )
     elif payload.mode == "deepagent":
         stream = stream_deepagent_chat(
             messages=msgs,
             model=payload.model,
             transport=payload.transport,
+            attach_resources=payload.attach_resources,
         )
     else:
         stream = stream_chat_with_mcp(
